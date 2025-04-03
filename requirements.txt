@@ -1,0 +1,5 @@
+python-nmap
+opencv-python
+fastapi
+uvicorn
+sqlalchemy
