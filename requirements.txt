@@ -1,5 +1,4 @@
-python-nmap
-opencv-python
+opencv-python==4.10.0.84
 
 # fastapi
 fastapi
@@ -8,3 +7,5 @@ python-multipart
 # end fastapi
 
 sqlalchemy
+databases
+pymysql
