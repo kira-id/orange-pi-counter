@@ -7,8 +7,9 @@ from orangepicounter.helpers.router_devices import get_devices
 from orangepicounter.counter.main import run
 
 class CCTVStreamer:
-    def __init__(self, camera_ip):
+    def __init__(self, camera_ip, camera_name):
         self.camera_ip = camera_ip
+        self.camera_name = camera_name
         self.cap = None
         self.rtsp_urls = [
             f"rtsp://samsam:samsam@{camera_ip}:{Config.RTSP_PORT}/stream2",
@@ -73,16 +74,16 @@ class CCTVStreamer:
 
             time.sleep(Config.RETRY_DELAY)
 
-def start_streamer(device_ip):
-    streamer = CCTVStreamer(camera_ip=device_ip)
+def start_streamer(device_ip, device_name):
+    streamer = CCTVStreamer(camera_ip=device_ip, camera_name=device_name)
     streamer.process_stream()
 
 def main():
     devices = get_devices()
     processes = []
 
-    for device_ip in devices:
-        p = multiprocessing.Process(target=start_streamer, args=(device_ip,))
+    for device_info in devices:
+        p = multiprocessing.Process(target=start_streamer, args=device_info)
         p.start()
         processes.append(p)
 

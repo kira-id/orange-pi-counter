@@ -1,24 +1,26 @@
-import socket
-from sqlalchemy import create_engine, MetaData, Table, Column, String, Integer
-from databases import Database
+import socket, os
+from datetime import datetime
+from sqlalchemy import (
+    create_engine, MetaData, Table,
+    Column, String, Integer, DateTime
+)
+from sqlalchemy.engine import Engine
 from firebase_admin import credentials, firestore, initialize_app
 import firebase_admin
-import os
 
-# MySQL
+# ——— Configuration ———
 DATABASE_URL = "mysql+pymysql://samuelkk:samuelkk_2025@localhost/waletani"
-database = Database(DATABASE_URL)
-engine = create_engine(DATABASE_URL)
+FIREBASE_CREDENTIALS_PATH = "./waletani-ceklok-69f347475070.json"
+CAMERA_COLLECTION = "cameras"
+
+# ——— Engine & metadata ———
+engine: Engine = create_engine(DATABASE_URL)
 metadata = MetaData()
 
-# Firestore
-FIREBASE_CREDENTIALS_PATH = "path/to/your/firebase-service-account-key.json"
-CAMERA_ID = "camera_123"
-
+# ——— Firestore client (lazy init) ———
 firestore_db = None
 
-def is_connected(host="8.8.8.8", port=53, timeout=3):
-    """Check internet connectivity."""
+def is_connected(host="8.8.8.8", port=53, timeout=3) -> bool:
     try:
         socket.setdefaulttimeout(timeout)
         socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect((host, port))
@@ -33,67 +35,145 @@ def init_firestore():
         initialize_app(cred)
     firestore_db = firestore.client()
 
-def should_use_firestore():
+def should_use_firestore() -> bool:
     return is_connected() and firestore_db is not None
 
-# Define tables
-count_in = Table("count_in", metadata,
-    Column("id", Integer, primary_key=True),
-    Column("division", String),
-    Column("time_range", String),
-    Column("value", Integer),
-)
+# ——— Dynamic table factories ———
+def _table_for(camera_id: str, base_name: str):
+    """
+    Returns a SQLAlchemy Table named f"{base_name}_{camera_id}".
+    """
+    tbl = Table(
+        f"{base_name}_{camera_id}", metadata,
+        Column("id",        Integer,   primary_key=True),
+        Column("division",  String(255), nullable=False),
+        Column("time_start",DateTime,   nullable=False),
+        Column("time_end",  DateTime,   nullable=False),
+        Column("value",     Integer,    nullable=False),
+        extend_existing=True
+    )
+    return tbl
 
-count_out = Table("count_out", metadata,
-    Column("id", Integer, primary_key=True),
-    Column("division", String),
-    Column("time_range", String),
-    Column("value", Integer),
-)
+def count_in_table(camera_id):   return _table_for(camera_id, "count_in")
+def count_out_table(camera_id):  return _table_for(camera_id, "count_out")
+def movement_table(camera_id):   return _table_for(camera_id, "movement")
+def reset_table(camera_id):      return _table_for(camera_id, "reset_counts")
 
-movement = Table("movement", metadata,
-    Column("id", Integer, primary_key=True),
-    Column("division", String),
-    Column("time_range", String),
-    Column("movement_value", Integer),
-)
 
-reset_counts = Table("reset_counts", metadata,
-    Column("id", Integer, primary_key=True),
-    Column("division", String),
-    Column("time_range", String),
-    Column("reset_count", Integer),
-)
+# ——— Initialization ———
+def connect_db(camera_id: str):
+    """
+    Initializes tables for a specific camera_id.
+    Must be called once before inserting or querying.
+    """
+    # Define all camera-specific tables
+    count_in_table(camera_id)
+    count_out_table(camera_id)
+    movement_table(camera_id)
+    reset_table(camera_id)
 
-# DB Helpers
-async def connect_db():
-    await database.connect()
+    # Now that they're added to metadata, create them
     metadata.create_all(engine)
+
+    # Init Firestore if online
     if is_connected():
         init_firestore()
 
-async def disconnect_db():
-    await database.disconnect()
 
-async def insert_movement(division: str, time_range: str, value: int):
-    query = movement.insert().values(division=division, time_range=time_range, movement_value=value)
-    await database.execute(query)
+# ——— Insert functions ———
+def insert_count_in(camera_id: str, division: str,
+                    time_start: datetime, time_end: datetime,
+                    value: int):
+    tbl = count_in_table(camera_id)
+    with engine.begin() as conn:
+        conn.execute(tbl.insert().values(
+            division=division,
+            time_start=time_start,
+            time_end=time_end,
+            value=value
+        ))
     if should_use_firestore():
-        firestore_db.collection(f"{CAMERA_ID}/movements").add({
-            "division": division,
-            "time_range": time_range,
-            "movement_value": value
-        })
+        firestore_db \
+            .collection(CAMERA_COLLECTION) \
+            .document(camera_id) \
+            .collection("count_in") \
+            .add({
+                "division":   division,
+                "time_start": time_start.isoformat(),
+                "time_end":   time_end.isoformat(),
+                "value":      value
+            })
 
-async def insert_reset_count(division: str, time_range: str):
-    reset_value = 0
-    query = reset_counts.insert().values(division=division, time_range=time_range, reset_count=reset_value)
-    await database.execute(query)
+def insert_count_out(camera_id: str, division: str,
+                     time_start: datetime, time_end: datetime,
+                     value: int):
+    tbl = count_out_table(camera_id)
+    with engine.begin() as conn:
+        conn.execute(tbl.insert().values(
+            division=division,
+            time_start=time_start,
+            time_end=time_end,
+            value=value
+        ))
     if should_use_firestore():
-        firestore_db.collection(f"{CAMERA_ID}/reset_counts").add({
-            "division": division,
-            "time_range": time_range,
-            "reset_count": reset_value
-        })
+        firestore_db \
+            .collection(CAMERA_COLLECTION) \
+            .document(camera_id) \
+            .collection("count_out") \
+            .add({
+                "division":   division,
+                "time_start": time_start.isoformat(),
+                "time_end":   time_end.isoformat(),
+                "value":      value
+            })
 
-# You can also create fetch functions if needed
+def insert_movement(camera_id: str, division: str,
+                    time_start: datetime, time_end: datetime,
+                    movement_value: int):
+    tbl = movement_table(camera_id)
+    with engine.begin() as conn:
+        conn.execute(tbl.insert().values(
+            division=division,
+            time_start=time_start,
+            time_end=time_end,
+            value=movement_value
+        ))
+    if should_use_firestore():
+        firestore_db \
+            .collection(CAMERA_COLLECTION) \
+            .document(camera_id) \
+            .collection("movements") \
+            .add({
+                "division":     division,
+                "time_start":   time_start.isoformat(),
+                "time_end":     time_end.isoformat(),
+                "movement_value": movement_value
+            })
+
+def insert_reset_count(camera_id: str, division: str,
+                       time_start: datetime, time_end: datetime):
+    tbl = reset_table(camera_id)
+    with engine.begin() as conn:
+        conn.execute(tbl.insert().values(
+            division=division,
+            time_start=time_start,
+            time_end=time_end,
+            value=0
+        ))
+    if should_use_firestore():
+        firestore_db \
+            .collection(CAMERA_COLLECTION) \
+            .document(camera_id) \
+            .collection("reset_counts") \
+            .add({
+                "division":     division,
+                "time_start":   time_start.isoformat(),
+                "time_end":     time_end.isoformat(),
+                "reset_count":  0
+            })
+
+
+if __name__ == "__main__":
+    # Create any missing tables in your MySQL DB
+    connect_db("camera_123")
+    insert_movement("camera_123", "north", datetime.now(), datetime.now(), 42)

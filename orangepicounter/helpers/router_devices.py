@@ -39,7 +39,7 @@ def get_devices():
         hostname = entry.get("qosListHostname")
         list_remark = entry.get("qosListRemark")
 
-        if hostname == "C100" and list_remark == "SMK_C100":
-            ip_hostname.append(entry.get("qosListIP"))
+        if hostname == "C100" and list_remark.startswith("SMK_C100"):
+            ip_hostname.append((entry.get("qosListIP"), list_remark))
 
     return ip_hostname

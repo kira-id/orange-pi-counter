@@ -9,3 +9,6 @@ python-multipart
 sqlalchemy
 databases
 pymysql
+
+firebase-admin
+aiomysql
