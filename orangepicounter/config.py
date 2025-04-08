@@ -1,65 +1,67 @@
 import cv2
 
 class Config:
-    # Background subtraction
+    # Fixed frame dimensions
+    FRAME_SIZE = (160, 90)
+
+    # Background subtraction parameters
     BACKGROUND_HISTORY = 600
     BACKGROUND_VAR_THRESHOLD = 80
     BACKGROUND_DETECT_SHADOWS = False
 
-    # Image processing
+    # Image processing parameters
     GAUSSIAN_BLUR_KERNEL_SIZE = 5
     GAUSSIAN_BLUR_STD = 5
     DILATION_ITERATIONS = 1
-    FRAME_EXTENSION_RATIO = 1.0 / 6.0
-    FRAME_SIZE = (320, 180)
+    FRAME_EXTENSION_RATIO = 1.0/6.0
 
-    # Bbox line detection
-    LINE_ANGLE_STEP = 30
-    LINE_SHIFT_STEP = 7
+    # Bbox line detection parameters
+    LINE_ANGLE_STEP = 30  # Degrees
+    LINE_SHIFT_STEP_RATIO = 0.1  # Width-based ratio
 
-    # Object detection
-    MIN_CONTOUR_AREA = 400
+    # Object detection thresholds (area ratios)
+    MIN_CONTOUR_AREA_RATIO = 0.005
     MAX_CONTOUR_WIDTH_RATIO = 0.8
     MAX_CONTOUR_HEIGHT_RATIO = 0.8
 
-    # Tracking
+    # Tracking settings
     MAX_TRACK_COST = 4.0
     MAX_COUNTDOWN = 1
     MIN_TRACK_LENGTH = 3
 
-    # Counting
-    BORDER_PROXIMITY_BOTTOM = 30
-    BORDER_PROXIMITY_TOP = 60
-    DIRECTION_THRESHOLD = 20
-    COUNTER_POSITION = (10, 30)
+    # Counting parameters (position ratios)
+    BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
+    BORDER_PROXIMITY_TOP_RATIO = 0.3      # Height-based
+    DIRECTION_THRESHOLD_RATIO = 0.1       # Height-based
+    VISUALIZE_COUNTER_POSITION = (10, 30) # (Width, Height)
 
     # Visualization
-    VISUALIZE = True
+    VISUALIZE = False
     RECTANGLE_COLORS = {
         'current': (0, 255, 0),
         'tracked': (0, 0, 255)
     }
+    VISUALIZE_FRAME_SIZE = (640, 360)
 
-    # Camera motion
-    MOVEMENT_RATIO_THRESHOLD = 0.2
+    # Motion detection
+    MOVEMENT_RATIO_THRESHOLD = 0.8
 
     # Human detection
-    HUMAN_SPEED_THRESHOLD = 8.0
-    HUMAN_SPEED_EVAL_FRAMES = 3
+    SUSPICIOUS_SPEED_THRESHOLD_RATIO = 0.02
+    SUSPICIOUS_SPEED_EVAL_FRAMES = 10
     INITIAL_SKIP_FRAMES = 10
 
     # Tolerances
     EXTREME_TOL = 0.03
-    SIZE_TOL = 0.1
+    SIZE_TOL = 0.3
 
-    # Numba
-    try:
-        if __import__('sys').implementation.name == "pypy":
-            raise ImportError
-        from numba import njit
-    except ImportError:
-        def njit(func):
-            return func
+    # Main loop
+    RTSP_PORT = 554
+    CONNECTION_TIMEOUT = 10  # seconds
+    FRAME_TIMEOUT = 5  # seconds
+    RETRY_DELAY = 5  # seconds
+    CAP_BUFFER_SIZE = 100
 
+# Optimize OpenCV performance
 cv2.setUseOptimized(True)
 cv2.setNumThreads(4)

@@ -1,28 +1,27 @@
+# counter/processing.py  (or wherever you keep these)
 from math import radians, tan
 import cv2
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from orangepicounter.config import Config
 
-@Config.njit
-def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_steps):
+def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_ratio):
     max_line_strength = 0.0
     best_angle = 0.0
     best_x_offset = 0
     best_y_offset = 0
-    
+
     # Calculate dynamic threshold based on image size and content
     avg_pixel_value = np.mean(cropped_img)
     strength_threshold = avg_pixel_value * height * 0.7  # Empirical threshold
-    
-    x_step = max(1, int(width / shift_steps))
-    y_step = max(1, int(height / shift_steps))
+
+    # Calculate step sizes based on shift_ratio (fraction of width/height)
+    x_step = max(1, int(width * shift_ratio))
+    y_step = max(1, int(height * shift_ratio))
 
     # Priority 1: Check strong vertical lines (90 degrees)
     for x_offset in range(0, width, x_step):
-        strength = 0.0
-        for y in range(height):
-            strength += cropped_img[y, x_offset]
+        strength = float(np.sum(cropped_img[:, x_offset]))
         
         # Only update if significantly stronger than current best
         if strength > max_line_strength or (strength > strength_threshold and strength > max_line_strength):
@@ -33,9 +32,7 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_s
 
     # Priority 2: Check horizontal lines (0 degrees) if no strong vertical found
     for y_offset in range(0, height, y_step):
-        strength = 0.0
-        for x in range(width):
-            strength += cropped_img[y_offset, x]
+        strength = float(np.sum(cropped_img[y_offset, :]))
         
         if strength > max_line_strength * 1.1 or (strength > strength_threshold and strength > max_line_strength):
             max_line_strength = strength
@@ -45,7 +42,7 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_s
 
     # Priority 3: Check other angles if no strong horizontal/vertical found
     for angle in range(degree_step, 180, degree_step):
-        if angle == 0 or angle == 90:
+        if angle in (0, 90):
             continue  # Already checked
         
         angle_rad = radians(angle)
@@ -59,8 +56,8 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_s
             strength = 0.0
             y_pos = y_offset
             current_x = 0
-            while current_x < width and y_pos < height:
-                strength += cropped_img[y_pos, int(current_x)]
+            while 0 <= current_x < width and 0 <= y_pos < height:
+                strength += cropped_img[int(y_pos), int(current_x)]
                 current_x -= delta
                 y_pos += 1
             
@@ -76,8 +73,8 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_s
                 strength = 0.0
                 y_pos = y_offset
                 current_x = width - 1
-                while current_x >= 0 and y_pos < height:
-                    strength += cropped_img[y_pos, int(current_x)]
+                while 0 <= current_x < width and 0 <= y_pos < height:
+                    strength += cropped_img[int(y_pos), int(current_x)]
                     current_x -= delta
                     y_pos += 1
                 
@@ -93,87 +90,119 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_s
 
     return best_angle, best_x_offset, best_y_offset, max_line_strength
 
+
 def process_contour(cnt, gaussian, bg_img, border_x, border_y):
-    if cv2.contourArea(cnt) < Config.MIN_CONTOUR_AREA:
+    full_w, full_h = Config.FRAME_SIZE
+    
+    # Area check using ratio
+    min_area = Config.MIN_CONTOUR_AREA_RATIO * full_w * full_h
+    if cv2.contourArea(cnt) < min_area:
         return None
+
     x, y, w, h = cv2.boundingRect(cnt)
+    x0 = x - border_x
+    y0 = y - border_y
 
-    if (
-        w / (Config.FRAME_SIZE[0] + 2 * border_x) > Config.MAX_CONTOUR_WIDTH_RATIO
-        or h / (Config.FRAME_SIZE[1] + 2 * border_y) > Config.MAX_CONTOUR_HEIGHT_RATIO
-    ):
+    # Skip if completely outside frame (no clipping)
+    if x0 + w <= 0 or y0 + h <= 0 or x0 >= full_w or y0 >= full_h:
         return None
 
-    movement_patch = gaussian[y:y+h, x:x+w]
-    
-    # Ensure bg_img is valid; if not, use a zero array
-    if bg_img is None:
-        bg_patch = np.zeros_like(movement_patch)
-    else:
-        bg_patch = bg_img[y:y+h, x:x+w]
-    
-    movement = cv2.absdiff(movement_patch, bg_patch)
-    if movement.max() > 0:
-        movement = (movement / movement.max() * 255).astype(np.uint8)
-    angle, x_off, y_off, _ = find_dominant_direction_jit(movement, w, h, Config.LINE_ANGLE_STEP, Config.LINE_SHIFT_STEP)
-    line_start = (x + x_off, y + y_off)
+    # Width/height ratio checks
+    if (w / full_w) > Config.MAX_CONTOUR_WIDTH_RATIO or (h / full_h) > Config.MAX_CONTOUR_HEIGHT_RATIO:
+        return None
+
+    # Extract patches with guaranteed matching dimensions
+    movement_patch = gaussian[y:y+h, x:x+w].astype(np.float32)
+    bg_patch = bg_img[y:y+h, x:x+w].astype(np.float32)
+
+    # Now safe to compute difference
+    movement = movement_patch - bg_patch
+    movement = movement / 255.
+
+    # this represents shadow, reject shadow
+    if (movement.sum() / movement.size) < 0.0:
+        return None
+
+    angle, x_off, y_off, _ = find_dominant_direction_jit(
+        movement, w, h,
+        Config.LINE_ANGLE_STEP,
+        Config.LINE_SHIFT_STEP_RATIO
+    )
+
+    # Normalized coordinates (relative to full frame)
+    center_x = (x0 + w/2) / full_w
+    center_y = (y0 + h/2) / full_h
+    size_w = w / full_w
+    size_h = h / full_h
+
+    line_x = (x0 + x_off) / full_w
+    line_y = (y0 + y_off) / full_h
+
     return {
-        "center": ((x + w/2) / (Config.FRAME_SIZE[0] + 2 * border_x), (y + h/2) / (Config.FRAME_SIZE[1] + 2 * border_y)),
-        "size": (w, h),
+        "center": (center_x, center_y),
+        "size": (size_w, size_h),
         "angle": angle,
-        "world_coords": (x, y, w, h),
-        "line_start": line_start
+        "world_coords": (center_x - size_w/2, center_y - size_h/2),
+        "line_start": (line_x, line_y)
     }
 
+
 def process_frame(frame, bg_subtractor):
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    gray    = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     resized = cv2.resize(gray, Config.FRAME_SIZE)
-    
+
     border_x = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[0])
     border_y = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[1])
-    extended = cv2.copyMakeBorder(resized, border_y, border_y, border_x, border_x, cv2.BORDER_REPLICATE)
-    
-    median = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    gaussian = cv2.GaussianBlur(median, (Config.GAUSSIAN_BLUR_KERNEL_SIZE, Config.GAUSSIAN_BLUR_KERNEL_SIZE), Config.GAUSSIAN_BLUR_STD)
-    
+
+    extended = cv2.copyMakeBorder(
+        resized,
+        border_y, border_y, border_x, border_x,
+        cv2.BORDER_REPLICATE
+    )
+
+    median   = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    gaussian = cv2.GaussianBlur(
+        median,
+        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+        Config.GAUSSIAN_BLUR_STD
+    )
+
     fg_mask = bg_subtractor.apply(gaussian)
     bg_img = bg_subtractor.getBackgroundImage()
-    # If background image is not ready, use a dummy background.
     if bg_img is None:
         bg_img = np.zeros_like(gaussian)
 
-    movement_ratio = float(fg_mask[border_y:Config.FRAME_SIZE[1]-border_y, border_x:Config.FRAME_SIZE[0]-border_x].astype(np.float32).sum()) / (255.0 * Config.FRAME_SIZE[0] * Config.FRAME_SIZE[1])
-    dilated = cv2.dilate(fg_mask, None, iterations=Config.DILATION_ITERATIONS)    
+    fw, fh = Config.FRAME_SIZE
+    roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
+    movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
 
-    contours, _ = cv2.findContours(dilated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
+    dilated  = cv2.dilate(fg_mask, None, iterations=Config.DILATION_ITERATIONS)
+    contours, _ = cv2.findContours(
+        dilated,
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_SIMPLE
+    )
+
     objects = []
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = [executor.submit(process_contour, cnt, gaussian, bg_img, border_x, border_y) for cnt in contours]
-        for future in futures:
-            result = future.result()
-            if result is not None:
-                objects.append(result)
-    
-    return median, objects, movement_ratio
+    with ThreadPoolExecutor(max_workers=4) as exe:
+        futures = [
+            exe.submit(process_contour, cnt, gaussian, bg_img, border_x, border_y)
+            for cnt in contours
+        ]
+        for f in futures:
+            obj = f.result()
+            if obj is not None:
+                objects.append(obj)
+
+    # the result given by process_contour is no more border_size
+    birds = [bird for bird in objects if bird is not None]
+
+    return median, birds, movement_ratio
+
 
 def process_video_frame(frame, bg_subtractor, frame_counter):
-    """
-    Process a single video frame for object detection and tracking
-    
-    Args:
-        frame: Input BGR frame from video capture
-        bg_subtractor: Background subtractor object
-        frame_counter: Current frame number
-        
-    Returns:
-        processed: Processed grayscale frame
-        current_objs: List of detected objects
-        movement_ratio: Camera movement ratio
-    """
     processed, current_objs, movement_ratio = process_frame(frame, bg_subtractor)
 
-    # Skip initial frames for background stabilization
     if frame_counter < Config.INITIAL_SKIP_FRAMES:
         return processed, [], movement_ratio
 

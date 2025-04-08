@@ -1,18 +1,69 @@
-from math import radians
-from uuid import uuid4
+#!/usr/bin/env python3
+import argparse
+import json
 import cv2
 import time
-import numpy as np
+from uuid import uuid4
+
 from orangepicounter.config import Config
 from orangepicounter.utils import CountManager
 from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
 from orangepicounter.counter.visualization import draw_detections, draw_tracks, display_frame
 
-def main():
-    filename = './recordings/kutamekar_bawah.mp4'
-    cap = cv2.VideoCapture(filename)
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Run orangepicounter on a video file or stream URL"
+    )
+    # Positional: filename or stream URL
+    parser.add_argument(
+        "filename",
+        help="Path to video file (e.g. ./video.mp4) or stream URL (rtsp://…)"
+    )
 
+    # Helper to parse booleans from strings
+    def str2bool(v):
+        if isinstance(v, bool):
+            return v
+        val = v.lower()
+        if val in ("yes", "true", "t", "y", "1"):
+            return True
+        if val in ("no", "false", "f", "n", "0"):
+            return False
+        raise argparse.ArgumentTypeError("Boolean value expected")
+
+    # Dynamically add one CLI flag per uppercase Config attribute
+    for name, default in vars(Config).items():
+        if not name.isupper():
+            continue
+        arg = f"--{name.lower()}"
+        help_txt = f"{name} (default: {default})"
+        if isinstance(default, bool):
+            parser.add_argument(arg, type=str2bool, nargs="?", const=True,
+                                default=default, help=help_txt)
+        elif isinstance(default, int):
+            parser.add_argument(arg, type=int, default=default, help=help_txt)
+        elif isinstance(default, float):
+            parser.add_argument(arg, type=float, default=default, help=help_txt)
+        elif isinstance(default, str):
+            parser.add_argument(arg, type=str, default=default, help=help_txt)
+        elif isinstance(default, (list, tuple)):
+            elem_type = type(default[0]) if default else str
+            parser.add_argument(arg, type=elem_type, nargs=len(default),
+                                default=default, help=help_txt)
+        elif isinstance(default, dict):
+            parser.add_argument(arg, type=json.loads, default=default,
+                                help=help_txt + " (JSON format)")
+        # else: skip unsupported types
+
+    return parser.parse_args()
+
+
+def run(cap):
+    """
+    Main processing loop. Reads from `filename` (file or stream),
+    does background subtraction, tracking, counting, and optional visualization.
+    """
     bg_sub = cv2.createBackgroundSubtractorMOG2(
         history=Config.BACKGROUND_HISTORY,
         varThreshold=Config.BACKGROUND_VAR_THRESHOLD,
@@ -23,44 +74,40 @@ def main():
     countdowns = {}
     count_manager = CountManager()
     frame_counter = 0
-    border_size = (
-        int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[0]),
-        int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[1])
-    )
 
     while cap.isOpened():
         start_time = time.time()
         ret, frame = cap.read()
         if not ret:
             break
+
         frame_counter += 1
 
-        processed, current_objs, movement_ratio = process_video_frame(
+        _, current_objs, movement_ratio = process_video_frame(
             frame, bg_sub, frame_counter
         )
 
+        # skip initial frames & camera‑move frames
         if frame_counter < Config.INITIAL_SKIP_FRAMES:
             continue
-
         if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
-            print("Camera is moving (movement_ratio =", movement_ratio, ")")
+            count_manager.mark_camera_movement()
+            print(f"[Frame {frame_counter}] camera moving (ratio={movement_ratio:.3f})")
             continue
 
-        # Object matching
+        # --- tracking logic (unchanged) ---
         if tracks and current_objs:
             valid_matches = []
             track_ids = list(tracks.keys())
-
             for obj_idx, obj in enumerate(current_objs):
                 for track_idx, tid in enumerate(track_ids):
                     cost = calculate_object_matching_cost(tracks[tid], obj)
                     if cost <= Config.MAX_TRACK_COST:
                         valid_matches.append((obj_idx, track_idx, cost))
-
             valid_matches.sort(key=lambda x: x[2])
+
             matched_objs = set()
             matched_tracks = set()
-
             for obj_idx, track_idx, cost in valid_matches:
                 if obj_idx not in matched_objs and track_idx not in matched_tracks:
                     tid = track_ids[track_idx]
@@ -69,12 +116,14 @@ def main():
                     matched_objs.add(obj_idx)
                     matched_tracks.add(track_idx)
 
+            # new detections → new tracks
             for obj_idx, obj in enumerate(current_objs):
                 if obj_idx not in matched_objs:
                     tid = str(uuid4())
                     tracks[tid] = [obj]
                     countdowns[tid] = Config.MAX_COUNTDOWN
 
+            # decrement countdown for lost tracks
             for track_idx, tid in enumerate(track_ids):
                 if track_idx not in matched_tracks:
                     countdowns[tid] -= 1
@@ -83,38 +132,51 @@ def main():
                         del countdowns[tid]
 
         elif current_objs:
+            # no existing tracks → initialize
             for obj in current_objs:
                 tid = str(uuid4())
                 tracks[tid] = [obj]
                 countdowns[tid] = Config.MAX_COUNTDOWN
 
-        if not current_objs:
+        else:
+            # no detections → decrement all
             for tid in list(tracks.keys()):
                 countdowns[tid] -= 1
                 if countdowns[tid] <= 0:
                     del tracks[tid]
                     del countdowns[tid]
 
-        # Update counts and remove completed tracks
-        tracks_to_remove = update_counts(tracks, border_size, count_manager)
+        # counting & cleanup
+        tracks_to_remove = update_counts(tracks, count_manager)
         for tid in tracks_to_remove:
-            if tid in tracks:
-                del tracks[tid]
-            if tid in countdowns:
-                del countdowns[tid]
+            tracks.pop(tid, None)
+            countdowns.pop(tid, None)
 
-        # Visualization
+        # optional viz
         if Config.VISUALIZE:
             vis = frame.copy()
+            vis = cv2.resize(vis, Config.VISUALIZE_FRAME_SIZE)
             draw_detections(vis, current_objs)
             draw_tracks(vis, tracks)
-            if display_frame(vis, border_size, count_manager):
+            if display_frame(vis, count_manager):
                 break
 
-        print(f"Frame {frame_counter} processed in {time.time() - start_time:.3f}s")
+        print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
+
+    print(count_manager.entries, count_manager.exits)
 
     cap.release()
     cv2.destroyAllWindows()
 
+
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+
+    # Patch Config class with any CLI overrides
+    for name, default in vars(Config).items():
+        if name.isupper() and hasattr(args, name.lower()):
+            setattr(Config, name, getattr(args, name.lower()))
+
+    # And finally, run
+    cap = cv2.VideoCapture(args.filename)
+    run(cap)

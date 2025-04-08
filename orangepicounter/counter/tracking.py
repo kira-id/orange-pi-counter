@@ -1,127 +1,147 @@
+# tracking.py
 from math import atan2, degrees
 import numpy as np
 from orangepicounter.config import Config
 from orangepicounter.utils import calculate_angle_distance, distance_to_virtual_line
 
 def calculate_object_matching_cost(track_history, detection):
-    epsilon = 1e-6  # Prevent division by zero
-    last_track = track_history[-1]
+    """
+    Both track_history[*]['center'] and detection['center'] are (x_norm, y_norm) in [0,1].
+    world_coords = (x_norm, y_norm).
+    """
+    epsilon = 1e-6
+    last = track_history[-1]
 
-    # Compute robust velocity and predicted position
+    # 1) velocity‐based prediction in normalized coords
     if len(track_history) >= 2:
         velocities = []
         weights = []
-        for i in range(1, len(track_history)):
-            prev = track_history[i - 1]["center"]
-            current = track_history[i]["center"]
-            dt = len(track_history) - i
-            velocities.append(((current[0] - prev[0]) * dt, (current[1] - prev[1]) * dt))
+        N = len(track_history)
+        for i in range(1, N):
+            prev = track_history[i-1]["center"]
+            curr = track_history[i]["center"]
+            dt = N - i
+            velocities.append(((curr[0]-prev[0])*dt, (curr[1]-prev[1])*dt))
             weights.append(dt)
-
-        total_weight = sum(weights)
-        avg_velocity = (
-            sum(v[0] for v in velocities) / (total_weight + epsilon),
-            sum(v[1] for v in velocities) / (total_weight + epsilon)
-        )
-        predicted_position = (
-            last_track["center"][0] + avg_velocity[0],
-            last_track["center"][1] + avg_velocity[1]
-        )
-        position_diff = np.linalg.norm(np.array(predicted_position) - np.array(detection["center"]))
+        total_w = sum(weights)
+        avg_v = (sum(v[0] for v in velocities)/(total_w+epsilon),
+                 sum(v[1] for v in velocities)/(total_w+epsilon))
+        pred = (last["center"][0] + avg_v[0],
+                last["center"][1] + avg_v[1])
+        pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
     else:
-        predicted_position = last_track["center"]
-        position_diff = distance_to_virtual_line(
+        pos_diff = distance_to_virtual_line(
             detection["center"],
-            last_track["center"],
-            last_track["angle"]
+            last["line_start"],
+            last["angle"]
         )
 
-    # Determine overall movement angle
+    # 2) movement angle
     if len(track_history) >= 2:
-        movement_vector = np.array(last_track["center"]) - np.array(track_history[0]["center"])
-        movement_angle = degrees(atan2(movement_vector[1], movement_vector[0])) % 180
+        mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
+        mov_ang = degrees(atan2(mv[1], mv[0])) % 180
     else:
-        movement_angle = last_track["angle"]
+        mov_ang = last["angle"] % 180
 
-    angle_diff = calculate_angle_distance(movement_angle, detection["angle"])
+    ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
 
-    # Frame and border sizing
-    border_x = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[0])
-    border_y = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[1])
-    full_width = Config.FRAME_SIZE[0] + 2 * border_x
-    full_height = Config.FRAME_SIZE[1] + 2 * border_y
-
-    # Bounding box normalization
-    _, _, bbox_w, bbox_h = last_track["world_coords"]
-
-    if movement_angle < 45 or movement_angle > 135:
-        norm_size = bbox_w / (full_width + epsilon)
+    # 3) size normalization: world_coords store normalized w,h
+    w_norm, h_norm = last["size"]
+    if mov_ang < 45 or mov_ang > 135:
+        norm_size = w_norm + epsilon
     else:
-        norm_size = bbox_h / (full_height + epsilon)
+        norm_size = h_norm + epsilon
+    cost_pos = pos_diff / norm_size
 
-    cost_pos = position_diff / (norm_size + epsilon)
-    cost = cost_pos + angle_diff * 2
-    return cost
+    return cost_pos + ang_diff * 2
 
-def update_counts(tracks, border_size, count_manager):
+
+def size_metric(obj):
+    w, h = obj["size"]
+    return (w + h) / 2.0
+
+
+def update_counts(tracks, count_manager):
+    """
+    tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
+    count_manager.counted_tracks: set of tids already counted.
+    """
     tracks_to_remove = []
-    border_x, border_y = border_size
-    original_top = border_y
-    original_bottom = border_y + Config.FRAME_SIZE[1]
 
-    def size_metric(obj):
-        _, _, w, h = obj["world_coords"]
-        return (w + h) / 2.0
+    # normalized frame boundaries
+    top_norm = 0.0
+    bottom_norm = 1.0
 
-    for track_id, history in tracks.items():
-        if track_id in count_manager.counted_tracks or len(history) < Config.MIN_TRACK_LENGTH:
+    # use the new ratio‐based thresholds directly
+    bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
+    bp_top    = Config.BORDER_PROXIMITY_TOP_RATIO
+    dir_thresh= Config.DIRECTION_THRESHOLD_RATIO
+
+    diag_px = (Config.FRAME_SIZE[0]**2 + Config.FRAME_SIZE[1]**2)**0.5
+
+    for tid, history in tracks.items():
+        if len(history) >= Config.SUSPICIOUS_SPEED_EVAL_FRAMES:
+            total_dist = 0.0
+            for i in range(-Config.SUSPICIOUS_SPEED_EVAL_FRAMES, -1):
+                dx = history[i + 1]["center"][0] - history[i]["center"][0]
+                dy = history[i + 1]["center"][1] - history[i]["center"][1]
+                total_dist += np.hypot(dx, dy)
+
+            avg_dist_per_frame = total_dist / (Config.SUSPICIOUS_SPEED_EVAL_FRAMES - 1)
+            speed_px_per_frame = avg_dist_per_frame * diag_px
+
+            if speed_px_per_frame < (Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO * diag_px):
+                count_manager.mark_suspicious()
+                print(f"Ignoring track {tid}: avg speed {speed_px_per_frame:.2f} px/frame < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO * diag_px}")
+                continue
+
+        if tid in count_manager.counted_tracks or len(history) < Config.MIN_TRACK_LENGTH:
             continue
 
-        min_obj = min(history, key=lambda obj: obj["center"][1])
-        max_obj = max(history, key=lambda obj: obj["center"][1])
-        delta_y = (max_obj["center"][1] - min_obj["center"][1]) * (Config.FRAME_SIZE[1] + 2 * border_y)
+        # extremes in normalized y
+        min_obj = min(history, key=lambda o: o["center"][1])
+        max_obj = max(history, key=lambda o: o["center"][1])
+        delta_y = max_obj["center"][1] - min_obj["center"][1]
 
-        sizes = [size_metric(obj) for obj in history]
-        median_size = np.median(sizes)
-        last_obj = history[-1]
-        first_obj = history[0]
-        last_size = size_metric(last_obj)
-        first_size = size_metric(first_obj)
+        # sizes
+        sizes = [size_metric(o) for o in history]
+        last = history[-1]
+        first= history[0]
+        last_sz = size_metric(last)
+        min_obj_sz = size_metric(min_obj)
+        max_obj_sz= size_metric(max_obj)
 
-        is_extreme_down = abs(last_obj["center"][1] - max_obj["center"][1]) < Config.EXTREME_TOL
-        is_extreme_up = abs(last_obj["center"][1] - min_obj["center"][1]) < Config.EXTREME_TOL
+        # extreme flags
+        is_down = abs(last["center"][1] - max_obj["center"][1]) < Config.EXTREME_TOL
+        is_up   = abs(last["center"][1] - min_obj["center"][1]) < Config.EXTREME_TOL
 
-        x, y, w, h = last_obj["world_coords"]
-        x_min, y_min, w_min, h_min = min_obj["world_coords"]
-        x_max, y_max, w_max, h_max = max_obj["world_coords"]
+        # normalized bbox bottoms/tops
+        y, h = last["world_coords"][1], last["size"][1]
+        curr_top    = y
+        curr_bottom = y + h
+        min_top     = min_obj["world_coords"][1]
+        max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
 
-        current_top = y
-        current_bottom = y + h
-        min_top = y_min
-        min_bottom = y_min + h_min
-        max_top = y_max
-        max_bottom = y_max + h_max
-
-        # Exit (down)
-        if is_extreme_down:
-            if (original_bottom - current_bottom < Config.BORDER_PROXIMITY_BOTTOM and
-                min_top - original_top < Config.BORDER_PROXIMITY_TOP and
-                delta_y > Config.DIRECTION_THRESHOLD):
-                if last_size >= first_size * (1 - Config.SIZE_TOL) and last_size >= median_size * (1 - Config.SIZE_TOL):
+        # EXIT (downward)
+        if is_down:
+            if (bottom_norm - curr_bottom < bp_bottom and
+                min_top - top_norm     < bp_top and
+                delta_y > dir_thresh):
+                if last_sz >= min_obj_sz*(1-Config.SIZE_TOL):
                     count_manager.exits += 1
-                    count_manager.counted_tracks.add(track_id)
-                    tracks_to_remove.append(track_id)
+                    count_manager.counted_tracks.add(tid)
+                    tracks_to_remove.append(tid)
                     continue
 
-        # Entry (up)
-        elif is_extreme_up:
-            if (current_top - original_top < Config.BORDER_PROXIMITY_TOP and
-                original_bottom - max_bottom < Config.BORDER_PROXIMITY_BOTTOM and
-                delta_y > Config.DIRECTION_THRESHOLD):
-                if last_size <= first_size * (1 + Config.SIZE_TOL) and last_size <= median_size * (1 + Config.SIZE_TOL):
+        # ENTRY (upward)
+        elif is_up:
+            if (curr_top - top_norm     < bp_top and
+                bottom_norm - max_bottom < bp_bottom and
+                delta_y > dir_thresh):
+                if last_sz <= max_obj_sz*(1+Config.SIZE_TOL):
                     count_manager.entries += 1
-                    count_manager.counted_tracks.add(track_id)
-                    tracks_to_remove.append(track_id)
+                    count_manager.counted_tracks.add(tid)
+                    tracks_to_remove.append(tid)
                     continue
 
     return tracks_to_remove

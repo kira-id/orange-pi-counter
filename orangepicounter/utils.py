@@ -1,11 +1,35 @@
 import numpy as np
 from math import radians
+import time
+
+from pathlib import Path
+
+ROOT_DIRECTORY = "/usr/local/cekloksmk"
 
 class CountManager:
     def __init__(self):
         self.entries = 0
         self.exits = 0
         self.counted_tracks = set()
+
+        # New fields for tracking flags and their timestamps
+        self.suspicious = False
+        self.camera_movement = False
+
+        self.last_suspicious_time = 0.0  # Unix timestamp
+        self.last_camera_movement_time = 0.0  # Unix timestamp
+
+    def mark_suspicious(self):
+        self.suspicious = True
+        self.last_suspicious_time = time.time()
+
+    def mark_camera_movement(self):
+        self.camera_movement = True
+        self.last_camera_movement_time = time.time()
+
+    def reset_flags(self):
+        self.suspicious = False
+        self.camera_movement = False
 
 def calculate_angle_distance(angle1, angle2):
     return (abs(angle1 - angle2) % 90) / 90
@@ -16,3 +40,7 @@ def distance_to_virtual_line(point, origin, angle):
         (point[0] - origin[0]) * np.sin(angle_rad) -
         (point[1] - origin[1]) * np.cos(angle_rad)
     )
+
+def get_root_directory():
+    Path(ROOT_DIRECTORY).mkdir(parents=True, exist_ok=True)
+    return ROOT_DIRECTORY

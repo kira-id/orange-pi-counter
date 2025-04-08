@@ -1,26 +1,18 @@
-import systemd.daemon
-import socket
 import cv2
-from pathlib import Path
 import time
-from datetime import datetime
+import multiprocessing
 
-# Constants
-RTSP_PORT = 554
-CONNECTION_TIMEOUT = 10  # seconds
-FRAME_TIMEOUT = 5  # seconds
-RETRY_DELAY = 5  # seconds
-RES_WIDTH = 640
-RES_HEIGHT = 360
-CAP_BUFFER_SIZE = 10
+from orangepicounter.config import Config
+from orangepicounter.helpers.router_devices import get_devices
+from orangepicounter.counter.main import run
 
 class CCTVStreamer:
     def __init__(self, camera_ip):
         self.camera_ip = camera_ip
         self.cap = None
         self.rtsp_urls = [
-            f"rtsp://samsam:samsam@{camera_ip}:{RTSP_PORT}/stream2",
-            f"rtsp://samsam:samsam@{camera_ip}:{RTSP_PORT}/stream1",
+            f"rtsp://samsam:samsam@{camera_ip}:{Config.RTSP_PORT}/stream2",
+            f"rtsp://samsam:samsam@{camera_ip}:{Config.RTSP_PORT}/stream1",
         ]
         self.current_url_index = 0
 
@@ -31,11 +23,10 @@ class CCTVStreamer:
             print(f"Trying: {url}")
             try:
                 self.cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
-                print(self.cap.get(cv2.CAP_PROP_BUFFERSIZE))
-                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, CAP_BUFFER_SIZE)
-                self.cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, CONNECTION_TIMEOUT * 1000)
-                self.cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, FRAME_TIMEOUT * 1000)
-                
+                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, Config.CAP_BUFFER_SIZE)
+                self.cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, Config.CONNECTION_TIMEOUT * 1000)
+                self.cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, Config.FRAME_TIMEOUT * 1000)
+
                 try:
                     self.cap.set(cv2.CAP_PROP_HW_ACCELERATION, cv2.VIDEO_ACCELERATION_ANY)
                 except:
@@ -65,29 +56,11 @@ class CCTVStreamer:
         while True:
             if not self.connect():
                 print("Retrying after failure...")
-                time.sleep(RETRY_DELAY)
+                time.sleep(Config.RETRY_DELAY)
                 continue
 
             try:
-                while True:
-                    start_time = time.time()
-                    ret, frame = self.cap.read()
-                    if not ret:
-                        print("Failed to read frame")
-                        break
-
-                    frame = cv2.resize(frame, (RES_WIDTH, RES_HEIGHT))
-                    print(f"Frame OK ({time.time() - start_time:.2f}s)")
-                    
-                    
-                    # cv2.imshow("asdf", frame)
-                    # cv2.waitKey(1)
-                    
-
-
-                    # You can save or process the frame here
-                    # For demo:
-                    # print(frame)
+                run(self.cap)
 
             except KeyboardInterrupt:
                 print("Interrupted")
@@ -98,12 +71,24 @@ class CCTVStreamer:
                 if self.cap:
                     self.cap.release()
 
-            time.sleep(RETRY_DELAY)
+            time.sleep(Config.RETRY_DELAY)
+
+def start_streamer(device_ip):
+    streamer = CCTVStreamer(camera_ip=device_ip)
+    streamer.process_stream()
 
 def main():
-    systemd.daemon.notify('READY=1')
-    streamer = CCTVStreamer(camera_ip="192.168.1.198")
-    streamer.process_stream()
+    devices = get_devices()
+    processes = []
+
+    for device_ip in devices:
+        p = multiprocessing.Process(target=start_streamer, args=(device_ip,))
+        p.start()
+        processes.append(p)
+
+    # Optional: wait for all to finish
+    for p in processes:
+        p.join()
 
 if __name__ == "__main__":
     main()
