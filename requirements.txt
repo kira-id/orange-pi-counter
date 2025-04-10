@@ -1,4 +1,4 @@
-opencv-python==4.10.0.84
+opencv==4.10.0.84
 
 # fastapi
 fastapi
@@ -10,6 +10,4 @@ sqlalchemy
 databases
 pymysql
 
-firebase-admin
 aiomysql
-google-cloud-firestore
