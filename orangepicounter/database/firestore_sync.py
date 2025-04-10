@@ -22,7 +22,7 @@ class FirestoreSync:
 
     def _firestore_timestamp(self, dt: datetime) -> dict:
         return {"timestampValue": dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S") + "Z"}
-    
+
     def _send_single(self, camera_id: str, metric: str, division: str, item: dict) -> bool:
         """Send a single document to Firestore"""
         doc_path = f"{self.base_url}/cameras/{camera_id}/{metric}.{division}"

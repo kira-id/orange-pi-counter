@@ -1,11 +1,15 @@
 import cv2
 import time
 import multiprocessing
+import logging
+import sys
 
 from orangepicounter.config import Config
 from orangepicounter.helpers.router_devices import get_devices
 from orangepicounter.counter.main import run
-from orangepicounter.database.firestore_sync import FirestoreSync
+
+
+logger = logging.getLogger(__name__)
 
 
 class CCTVStreamer:
@@ -61,10 +65,15 @@ class CCTVStreamer:
                 print("Retrying after failure...")
                 time.sleep(Config.RETRY_DELAY)
                 continue
+            loop_delay = Config.RETRY_DELAY
 
             try:
-                run(self.cap, self.camera_name)
+                status = run(self.cap, self.camera_name)
 
+                if status is not None:
+                    loop_delay = Config.MOVING_DELAY
+                    print("*Pausing as there is a movement/suspicion*")
+            
             except KeyboardInterrupt:
                 print("Interrupted")
                 break
@@ -75,32 +84,45 @@ class CCTVStreamer:
                     self.cap.release()
                     cv2.destroyAllWindows()
 
-            time.sleep(Config.RETRY_DELAY)
+            time.sleep(loop_delay)
 
 def start_streamer(device_ip, device_name):
     streamer = CCTVStreamer(camera_ip=device_ip, camera_name=device_name)
     streamer.process_stream()
 
-def start_db_loop():
-    sync = FirestoreSync()
-    sync.sync_all()
 
 def main():
     devices = get_devices()
     processes = []
 
+    # 1) spawn one Process per device, targeting our wrapper
     for device_info in devices:
-        p = multiprocessing.Process(target=start_streamer, args=device_info)
+        p = multiprocessing.Process(
+            target=start_streamer,
+            args=device_info,
+        )
         p.start()
         processes.append(p)
 
-    p = multiprocessing.Process(target=start_db_loop)
-    p.start()
-    processes.append(p)
-
-    # Optional: wait for all to finish
+    # 2) wait for them, but as soon as one fails, shut everything down
+    exit_code = 0
     for p in processes:
         p.join()
+        if p.exitcode != 0:
+            exit_code = p.exitcode
+            logger.error("Process %r exited with code %d; terminating others.", p, p.exitcode)
+            break
+
+    # 3) if any child failed, kill any still‑running ones
+    if exit_code != 0:
+        for p in processes:
+            if p.is_alive():
+                p.terminate()
+        # propagate failure
+        sys.exit(exit_code)
+
+    # otherwise all succeeded
+    logger.info("All streamers completed successfully.")
 
 
 if __name__ == "__main__":

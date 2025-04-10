@@ -1,5 +1,4 @@
-import socket
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import (
     create_engine, MetaData, Table,
     Column, Integer, DateTime, select, and_
@@ -25,7 +24,7 @@ def _table_for(camera_id: str, metric: str, division: str):
         extend_existing=True
     )
 
-# Insert functions
+# Insert functions, remember time is in UTC!
 def insert_count(camera_id: str, metric: Union[str, MetricType], division: str, time: datetime, value: int):
     """Insert count data for a specific metric and time division"""
     # Handle both string and MetricType input
@@ -35,11 +34,11 @@ def insert_count(camera_id: str, metric: Union[str, MetricType], division: str, 
         raise ValueError(f"Invalid division. Must be one of {Config.TIME_UNITS}")
     if metric_str not in [m.value for m in MetricType]:
         raise ValueError(f"Invalid metric. Must be one of {[m.value for m in MetricType]}")
-    
+
     tbl = _table_for(camera_id, metric_str, division)
     with engine.begin() as conn:
         conn.execute(tbl.insert().values(
-            time=time,
+            time=time.astimezone(timezone.utc),
             value=value,
             synced=0
         ))
@@ -79,7 +78,7 @@ def init_tables(camera_id: str):
 if __name__ == "__main__":
     # Initialize tables for a camera
     init_tables("camera_123")
-    
+
     # Example inserts
     now = datetime.now()
     

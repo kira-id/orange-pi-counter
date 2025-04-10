@@ -128,4 +128,4 @@ def display_frame(vis, count_manager):
 
     cv2.imshow('Tracking', vis)
     # return True if 'q' pressed
-    return (cv2.waitKey(0) & 0xFF) == ord('q')
+    return (cv2.waitKey(1) & 0xFF) == ord('q')

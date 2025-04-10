@@ -11,3 +11,4 @@ databases
 pymysql
 
 aiomysql
+cryptography

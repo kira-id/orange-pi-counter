@@ -3,6 +3,7 @@ import cv2
 class Config:
     # Fixed frame dimensions
     FRAME_SIZE = (160, 90)
+    INITIAL_SKIP_FRAMES = 10
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 600
@@ -47,9 +48,8 @@ class Config:
     MOVEMENT_RATIO_THRESHOLD = 0.8
 
     # Human detection
-    SUSPICIOUS_SPEED_THRESHOLD_RATIO = 0.02
-    SUSPICIOUS_SPEED_EVAL_FRAMES = 10
-    INITIAL_SKIP_FRAMES = 10
+    SUSPICIOUS_SPEED_THRESHOLD_RATIO = 0.01
+    SUSPICIOUS_SPEED_EVAL_FRAMES = 30
 
     # Tolerances
     EXTREME_TOL = 0.03

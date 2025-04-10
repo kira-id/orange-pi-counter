@@ -83,170 +83,169 @@ def run(cap, camera_id):
     count_manager = CountManager()
     frame_counter = 0
     time_passed = time.time()
-
-    run_passed_time = time.time()
-    start_loop = True
+    status = None
 
     init_tables(camera_id)
 
     while cap.isOpened():
-        # when there is movement or suspicious thing, it will freeze for MOVING_DELAY time
-        if start_loop:
-            start_time = time.time()
-            ret, frame = cap.read()
-            if not ret:
-                break
+        # start_time = time.time()
+        ret, frame = cap.read()
+        if not ret:
+            break
 
-            frame_counter += 1
+        frame_counter += 1
 
-            _, current_objs, movement_ratio = process_video_frame(
-                frame, bg_sub, frame_counter
-            )
+        _, current_objs, movement_ratio = process_video_frame(
+            frame, bg_sub, frame_counter
+        )
 
-            # skip initial frames & camera‑move frames
-            if frame_counter < Config.INITIAL_SKIP_FRAMES:
-                continue
-            if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
-                count_manager.mark_camera_movement()
-                print(f"[Frame {frame_counter}] camera moving (ratio={movement_ratio:.3f})")
-                continue
+        # skip initial frames & camera‑move frames
+        if frame_counter < Config.INITIAL_SKIP_FRAMES:
+            continue
+        if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
+            count_manager.mark_camera_movement()
+            print(f"[Frame {frame_counter}] camera moving (ratio={movement_ratio:.3f})")
+            continue
 
-            # --- tracking logic (unchanged) ---
-            if tracks and current_objs:
-                valid_matches = []
-                track_ids = list(tracks.keys())
-                for obj_idx, obj in enumerate(current_objs):
-                    for track_idx, tid in enumerate(track_ids):
-                        cost = calculate_object_matching_cost(tracks[tid], obj)
-                        if cost <= Config.MAX_TRACK_COST:
-                            valid_matches.append((obj_idx, track_idx, cost))
-                valid_matches.sort(key=lambda x: x[2])
-
-                matched_objs = set()
-                matched_tracks = set()
-                for obj_idx, track_idx, cost in valid_matches:
-                    if obj_idx not in matched_objs and track_idx not in matched_tracks:
-                        tid = track_ids[track_idx]
-                        tracks[tid].append(current_objs[obj_idx])
-                        countdowns[tid] = Config.MAX_COUNTDOWN
-                        matched_objs.add(obj_idx)
-                        matched_tracks.add(track_idx)
-
-                # new detections → new tracks
-                for obj_idx, obj in enumerate(current_objs):
-                    if obj_idx not in matched_objs:
-                        tid = str(uuid4())
-                        tracks[tid] = [obj]
-                        countdowns[tid] = Config.MAX_COUNTDOWN
-
-                # decrement countdown for lost tracks
+        # --- tracking logic (unchanged) ---
+        if tracks and current_objs:
+            valid_matches = []
+            track_ids = list(tracks.keys())
+            for obj_idx, obj in enumerate(current_objs):
                 for track_idx, tid in enumerate(track_ids):
-                    if track_idx not in matched_tracks:
-                        countdowns[tid] -= 1
-                        if countdowns[tid] <= 0:
-                            del tracks[tid]
-                            del countdowns[tid]
+                    cost = calculate_object_matching_cost(tracks[tid], obj)
+                    if cost <= Config.MAX_TRACK_COST:
+                        valid_matches.append((obj_idx, track_idx, cost))
+            valid_matches.sort(key=lambda x: x[2])
 
-            elif current_objs:
-                # no existing tracks → initialize
-                for obj in current_objs:
+            matched_objs = set()
+            matched_tracks = set()
+            for obj_idx, track_idx, cost in valid_matches:
+                if obj_idx not in matched_objs and track_idx not in matched_tracks:
+                    tid = track_ids[track_idx]
+                    tracks[tid].append(current_objs[obj_idx])
+                    countdowns[tid] = Config.MAX_COUNTDOWN
+                    matched_objs.add(obj_idx)
+                    matched_tracks.add(track_idx)
+
+            # new detections → new tracks
+            for obj_idx, obj in enumerate(current_objs):
+                if obj_idx not in matched_objs:
                     tid = str(uuid4())
                     tracks[tid] = [obj]
                     countdowns[tid] = Config.MAX_COUNTDOWN
 
-            else:
-                # no detections → decrement all
-                for tid in list(tracks.keys()):
+            # decrement countdown for lost tracks
+            for track_idx, tid in enumerate(track_ids):
+                if track_idx not in matched_tracks:
                     countdowns[tid] -= 1
                     if countdowns[tid] <= 0:
                         del tracks[tid]
                         del countdowns[tid]
 
-            # counting & cleanup
-            tracks_to_remove = update_counts(tracks, count_manager)
-            for tid in tracks_to_remove:
-                tracks.pop(tid, None)
-                countdowns.pop(tid, None)
+        elif current_objs:
+            # no existing tracks → initialize
+            for obj in current_objs:
+                tid = str(uuid4())
+                tracks[tid] = [obj]
+                countdowns[tid] = Config.MAX_COUNTDOWN
 
-            start_loop = True
-            # store to database
-            if (
-                (time.time() - time_passed)
-                >= Config.SYNC_LOCAL_DATABASE_INTERVAL
-            ):
-                if count_manager.entries > 0:
-                    insert_count(
-                        camera_id,
-                        MetricType.ENTRY,
-                        "second",
-                        datetime.now(),
-                        count_manager.entries
-                    )
-                    count_manager.entries = 0
+        else:
+            # no detections → decrement all
+            for tid in list(tracks.keys()):
+                countdowns[tid] -= 1
+                if countdowns[tid] <= 0:
+                    del tracks[tid]
+                    del countdowns[tid]
 
-                if count_manager.exits > 0:
-                    insert_count(
-                        camera_id,
-                        MetricType.EXIT,
-                        "second",
-                        datetime.now(),
-                        count_manager.exits
-                    )
-                    count_manager.exits = 0
+        # counting & cleanup
+        tracks_to_remove = update_counts(tracks, count_manager)
+        for tid in tracks_to_remove:
+            tracks.pop(tid, None)
+            countdowns.pop(tid, None)
 
-                if count_manager.moving:
-                    insert_count(
-                        camera_id,
-                        MetricType.MOVING,
-                        "second",
-                        count_manager.last_camera_movement_time,
-                        int(count_manager.moving)
-                    )
-                    count_manager.moving = False
+        # store to database
+        if (
+            (time.time() - time_passed)
+            >= Config.SYNC_LOCAL_DATABASE_INTERVAL
+        ):
+            status = store_counts(count_manager=count_manager, camera_id=camera_id)
+            time_passed = time.time()
 
-                    start_loop = False
-                    run_passed_time = time.time()
+            if status is not None:
+                break
 
-                if count_manager.suspicious:
-                    insert_count(
-                        camera_id,
-                        MetricType.SUSPICIOUS,
-                        "second",
-                        count_manager.last_suspicious_time,
-                        int(count_manager.suspicious)
-                    )
-                    count_manager.suspicious = False
-
-                    start_loop = False
-                    run_passed_time = time.time()
-
-                count_manager.reset_flags()
-                time_passed = time.time()
-
-            # optional viz
-            if Config.VISUALIZE:
-                vis = frame.copy()
-                vis = cv2.resize(vis, Config.VISUALIZE_FRAME_SIZE)
-                draw_detections(vis, current_objs)
-                draw_tracks(vis, tracks)
-                if display_frame(vis, count_manager):
-                    break
+        # optional viz
+        if Config.VISUALIZE:
+            vis = frame.copy()
+            vis = cv2.resize(vis, Config.VISUALIZE_FRAME_SIZE)
+            draw_detections(vis, current_objs)
+            draw_tracks(vis, tracks)
+            if display_frame(vis, count_manager):
+                break
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
-        else:
-            print("Pausing as there is movement/suspicion")
-            if (time.time() - run_passed_time) >= Config.MOVING_DELAY:
-                start_loop = True
-            else:
-                time.sleep(1)
 
-    print({
-        "camera_id": camera_id,
-        "entries": count_manager.entries,
-        "exits": count_manager.exits,
-        "moving": count_manager.moving,
-        "suspicious": count_manager.suspicious,
-    })
+    store_counts(count_manager=count_manager, camera_id=camera_id)
+
+    return status
+
+    # print({
+    #     "camera_id": camera_id,
+    #     "entries": count_manager.entries,
+    #     "exits": count_manager.exits,
+    #     "moving": count_manager.moving,
+    #     "suspicious": count_manager.suspicious,
+    # })
+
+def store_counts(count_manager: CountManager, camera_id: str):
+    status = None
+
+    if count_manager.entries > 0:
+        insert_count(
+            camera_id,
+            MetricType.ENTRY,
+            "second",
+            datetime.now(),
+            count_manager.entries
+        )
+        count_manager.entries = 0
+
+    if count_manager.exits > 0:
+        insert_count(
+            camera_id,
+            MetricType.EXIT,
+            "second",
+            datetime.now(),
+            count_manager.exits
+        )
+        count_manager.exits = 0
+
+    if count_manager.moving:
+        insert_count(
+            camera_id,
+            MetricType.MOVING,
+            "second",
+            count_manager.last_camera_movement_time,
+            int(count_manager.moving)
+        )
+        count_manager.moving = False
+        status = MetricType.MOVING
+
+    if count_manager.suspicious:
+        insert_count(
+            camera_id,
+            MetricType.SUSPICIOUS,
+            "second",
+            count_manager.last_suspicious_time,
+            int(count_manager.suspicious)
+        )
+        count_manager.suspicious = False
+        status = MetricType.SUSPICIOUS
+
+    count_manager.reset_flags()
+
+    return status
 
 
 if __name__ == "__main__":

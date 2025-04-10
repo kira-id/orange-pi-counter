@@ -104,9 +104,7 @@ def update_counts(tracks, count_manager):
         delta_y = max_obj["center"][1] - min_obj["center"][1]
 
         # sizes
-        sizes = [size_metric(o) for o in history]
         last = history[-1]
-        first= history[0]
         last_sz = size_metric(last)
         min_obj_sz = size_metric(min_obj)
         max_obj_sz= size_metric(max_obj)
