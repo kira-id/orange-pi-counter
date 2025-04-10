@@ -234,6 +234,7 @@ def run(cap, camera_id):
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
         else:
+            print("Pausing as there is movement/suspicion")
             if (time.time() - run_passed_time) >= Config.MOVING_DELAY:
                 start_loop = True
             else:
