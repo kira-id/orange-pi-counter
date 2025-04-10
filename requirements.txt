@@ -12,3 +12,4 @@ pymysql
 
 firebase-admin
 aiomysql
+google-cloud-firestore

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 import argparse
+from datetime import datetime
 import json
 import cv2
 import time
 from uuid import uuid4
 
 from orangepicounter.config import Config
-from orangepicounter.utils import CountManager
+from orangepicounter.database.mysql_db import insert_count
+from orangepicounter.utils import CountManager, MetricType
 from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
 from orangepicounter.counter.visualization import draw_detections, draw_tracks, display_frame
@@ -59,7 +61,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def run(cap):
+def run(cap, camera_id):
     """
     Main processing loop. Reads from `filename` (file or stream),
     does background subtraction, tracking, counting, and optional visualization.
@@ -152,6 +154,25 @@ def run(cap):
             tracks.pop(tid, None)
             countdowns.pop(tid, None)
 
+        # store to database
+        if count_manager.entries > 0:
+            insert_count(
+                camera_id,
+                MetricType.ENTRY,
+                "second",
+                datetime.now(),
+                count_manager.entries
+            )
+        
+        if count_manager.exits > 0:
+            insert_count(
+                camera_id,
+                MetricType.EXIT,
+                "second",
+                datetime.now(),
+                count_manager.exits
+            )
+
         # optional viz
         if Config.VISUALIZE:
             vis = frame.copy()
@@ -162,8 +183,6 @@ def run(cap):
                 break
 
         print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
-
-    print(count_manager.entries, count_manager.exits)
 
     cap.release()
     cv2.destroyAllWindows()

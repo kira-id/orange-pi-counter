@@ -1,11 +1,20 @@
+from enum import Enum
 import numpy as np
 from math import radians
 import time
 
 from pathlib import Path
 
-ROOT_DIRECTORY = "/usr/local/cekloksmk"
+from orangepicounter.config import Config
 
+
+class MetricType(Enum):
+    ENTRY = "entry"
+    EXIT = "exit"
+    MOVING = "moving"
+    SUSPICIOUS = "suspicious"
+    RESET = "reset"
+    
 class CountManager:
     def __init__(self):
         self.entries = 0
@@ -42,5 +51,5 @@ def distance_to_virtual_line(point, origin, angle):
     )
 
 def get_root_directory():
-    Path(ROOT_DIRECTORY).mkdir(parents=True, exist_ok=True)
-    return ROOT_DIRECTORY
+    Path(Config.ROOT_DIRECTORY).mkdir(parents=True, exist_ok=True)
+    return Config.ROOT_DIRECTORY

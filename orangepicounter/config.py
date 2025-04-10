@@ -61,6 +61,14 @@ class Config:
     FRAME_TIMEOUT = 5  # seconds
     RETRY_DELAY = 5  # seconds
     CAP_BUFFER_SIZE = 100
+    
+    # Database Configuration
+    DATABASE_URL = "mysql+pymysql://samuelkk:samuelkk_2025@localhost/waletani"
+    FIREBASE_PROJECT_ID = "waletani-ceklok"
+    SYNC_INTERVAL = 60  # seconds
+    TIME_UNITS = ["second", "minute", "hour", "day", "month"]
+
+    ROOT_DIRECTORY = "/usr/local/cekloksmk"
 
 # Optimize OpenCV performance
 cv2.setUseOptimized(True)

@@ -61,7 +61,7 @@ class CCTVStreamer:
                 continue
 
             try:
-                run(self.cap)
+                run(self.cap, self.camera_name)
 
             except KeyboardInterrupt:
                 print("Interrupted")
