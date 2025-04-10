@@ -1,5 +1,5 @@
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Union
 from sqlalchemy import create_engine, MetaData, Table, select, func, and_, text, inspect, Column, DateTime, Integer, Boolean
 import requests
@@ -21,7 +21,7 @@ class FirestoreSync:
         self.inspector = inspect(engine)
 
     def _firestore_timestamp(self, dt: datetime) -> dict:
-        return {"timestampValue": dt.isoformat() + "Z"}
+        return {"timestampValue": dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S") + "Z"}
     
     def _send_single(self, camera_id: str, metric: str, division: str, item: dict) -> bool:
         """Send a single document to Firestore"""
@@ -67,7 +67,7 @@ class FirestoreSync:
         
         if not self.inspector.has_table(table_name):
             return True
-            
+
         source_table = Table(table_name, metadata, autoload_with=engine)
         trunc_expr = func.date_format(source_table.c.time, self._get_sql_time_format(target_div))
         current_window = func.date_format(func.now(), self._get_sql_time_format(target_div))
@@ -174,7 +174,3 @@ class FirestoreSync:
                 logger.error(f"Sync error: {str(e)}", exc_info=True)
             finally:
                 time.sleep(Config.SYNC_INTERVAL)
-
-if __name__ == "__main__":
-    sync = FirestoreSync()
-    sync.sync_all()

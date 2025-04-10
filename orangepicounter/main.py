@@ -5,6 +5,8 @@ import multiprocessing
 from orangepicounter.config import Config
 from orangepicounter.helpers.router_devices import get_devices
 from orangepicounter.counter.main import run
+from orangepicounter.database.firestore_sync import FirestoreSync
+
 
 class CCTVStreamer:
     def __init__(self, camera_ip, camera_name):
@@ -71,12 +73,17 @@ class CCTVStreamer:
             finally:
                 if self.cap:
                     self.cap.release()
+                    cv2.destroyAllWindows()
 
             time.sleep(Config.RETRY_DELAY)
 
 def start_streamer(device_ip, device_name):
     streamer = CCTVStreamer(camera_ip=device_ip, camera_name=device_name)
     streamer.process_stream()
+
+def start_db_loop():
+    sync = FirestoreSync()
+    sync.sync_all()
 
 def main():
     devices = get_devices()
@@ -87,9 +94,14 @@ def main():
         p.start()
         processes.append(p)
 
+    p = multiprocessing.Process(target=start_db_loop)
+    p.start()
+    processes.append(p)
+
     # Optional: wait for all to finish
     for p in processes:
         p.join()
+
 
 if __name__ == "__main__":
     main()

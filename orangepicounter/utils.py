@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import Enum
 import numpy as np
 from math import radians
@@ -23,22 +24,22 @@ class CountManager:
 
         # New fields for tracking flags and their timestamps
         self.suspicious = False
-        self.camera_movement = False
+        self.moving = False
 
-        self.last_suspicious_time = 0.0  # Unix timestamp
-        self.last_camera_movement_time = 0.0  # Unix timestamp
+        self.last_suspicious_time = datetime.now()  # Unix timestamp
+        self.last_camera_movement_time = datetime.now()  # Unix timestamp
 
     def mark_suspicious(self):
         self.suspicious = True
-        self.last_suspicious_time = time.time()
+        self.last_suspicious_time = datetime.now()
 
     def mark_camera_movement(self):
-        self.camera_movement = True
-        self.last_camera_movement_time = time.time()
+        self.moving = True
+        self.last_camera_movement_time = datetime.now()
 
     def reset_flags(self):
         self.suspicious = False
-        self.camera_movement = False
+        self.moving = False
 
 def calculate_angle_distance(angle1, angle2):
     return (abs(angle1 - angle2) % 90) / 90

@@ -61,12 +61,15 @@ class Config:
     FRAME_TIMEOUT = 5  # seconds
     RETRY_DELAY = 5  # seconds
     CAP_BUFFER_SIZE = 100
-    
+
     # Database Configuration
-    DATABASE_URL = "mysql+pymysql://samuelkk:samuelkk_2025@localhost/waletani"
-    FIREBASE_PROJECT_ID = "waletani-ceklok"
+    DATABASE_URL = "mysql+pymysql://samuelkk:samuelkk_2025@localhost/matawalet"
+    FIREBASE_PROJECT_ID = "matawalet"
     SYNC_INTERVAL = 60  # seconds
     TIME_UNITS = ["second", "minute", "hour", "day", "month"]
+    SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
+
+    MOVING_DELAY = 60  # seconds
 
     ROOT_DIRECTORY = "/usr/local/cekloksmk"
 
