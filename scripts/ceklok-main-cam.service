@@ -9,13 +9,13 @@ StartLimitBurst=6           # Allow 6 crashes
 [Service]
 User=root
 WorkingDirectory=/usr/local/cekloksmk
-ExecStart=/usr/bin/python3 /mnt/c/Users/ASUS/Documents/projects/cekloksmk/orangepicounter/orangepicounter/main_cam.py
+ExecStart=/bin/bash -c "source /root/miniforge3/etc/profile.d/conda.sh && conda activate ceklokenv && python /mnt/c/Users/ASUS/Documents/projects/cekloksmk/orangepicounter/orangepicounter/main_cam.py"
 Restart=always
 RestartSec=10
 
 # Logging failures
-StandardOutput=file:/usr/local/cekloksmk/logs/ceklok_main_camera.log
-StandardError=file:/usr/local/cekloksmk/logs/ceklok_main_camera_error.log
+# StandardOutput=file:/usr/local/cekloksmk/logs/ceklok_main_camera.log
+# StandardError=file:/usr/local/cekloksmk/logs/ceklok_main_camera_error.log
 
 [Install]
 WantedBy=multi-user.target
