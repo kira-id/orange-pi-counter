@@ -6,7 +6,7 @@ import sys
 
 from orangepicounter.config import Config
 from orangepicounter.helpers.router_devices import get_devices
-from orangepicounter.counter.main import run
+from orangepicounter.counter.counting import run
 
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,7 @@ def main():
         p = multiprocessing.Process(
             target=start_streamer,
             args=device_info,
+            daemon=False
         )
         p.start()
         processes.append(p)

@@ -154,8 +154,8 @@ class FirestoreSync:
 
     def sync_all(self):
         """Main synchronization loop"""
+        logger.info("Starting sync cycle...")
         while True:
-            logger.info("Starting sync cycle...")
             try:
                 cameras = set()
                 with engine.connect() as conn:

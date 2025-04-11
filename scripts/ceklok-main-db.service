@@ -1,21 +1,22 @@
 [Unit]
-Description=Ceklok Main Camera
+Description=Ceklok Main DB
 After=network.target
 
 # Optional: Limit restarts to prevent infinite loops
-StartLimitIntervalSec=300   # 5-minute window
-StartLimitBurst=6           # Allow 6 crashes
+StartLimitIntervalSec=300
+StartLimitBurst=6
 
 [Service]
+Type=simple
 User=root
 WorkingDirectory=/usr/local/cekloksmk
-ExecStart=/usr/bin/python3 /mnt/c/Users/ASUS/Documents/projects/cekloksmk/orangepicounter/orangepicounter/main_cam.py
+ExecStart=/bin/bash -c "source /root/miniforge3/etc/profile.d/conda.sh && conda activate base && python -u -m orangepicounter.main_db"
 Restart=always
 RestartSec=10
 
-# Logging failures
-StandardOutput=file:/usr/local/cekloksmk/logs/ceklok_main_camera.log
-StandardError=file:/usr/local/cekloksmk/logs/ceklok_main_camera_error.log
+StandardOutput=journal
+StandardError=journal
+Environment="PYTHONUNBUFFERED=1"
 
 [Install]
 WantedBy=multi-user.target
