@@ -73,6 +73,8 @@ class Config:
 
     ROOT_DIRECTORY = "/usr/local/cekloksmk"
 
+    SD_CARD_TOTAL_STORAGE_THRESHOLD = 0.9
+
 # Optimize OpenCV performance
 cv2.setUseOptimized(True)
 cv2.setNumThreads(4)
