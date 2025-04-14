@@ -8,8 +8,12 @@ from orangepicounter.database.mysql_db import (
     insert_count,
     get_counts,
 )
+from orangepicounter.helpers.storage import PersistentStorage
+from orangepicounter.helpers.router_devices import get_devices
+
 
 app = FastAPI()
+storage = PersistentStorage()
 
 def _ensure_camera(camera_id: str):
     # make sure all tables for this camera exist
@@ -115,3 +119,30 @@ def set_reset(
         "time": time,
         "value": 0,
     }
+
+# New key-value endpoints
+@app.post("/camera_name")
+def set_camera_name(camera_id: str, new_camera_name: str) -> Dict[str, str]:
+    """
+    Store an arbitrary JSON-serializable value under a given key.
+    """
+    storage.set("name_of_" + camera_id, new_camera_name)
+    return {"message": "Name stored"}
+
+@app.get("/camera_name/{camera_id}")
+def get_camera_name(camera_id: str) -> Dict[str, str]:
+    """
+    Retrieve a stored value by key. Returns 404 if not found.
+    """
+    value = storage.get("name_of_" + camera_id)
+    if value is None:
+        raise HTTPException(status_code=404, detail=f"No value found for key '{key}'")
+    return {"name": value}
+
+@app.get("/devices")
+def get_local_devices() -> List[str]:
+    devices = []
+    for devcie in get_devices():
+        devices.append(devcie[1])
+
+    return devices

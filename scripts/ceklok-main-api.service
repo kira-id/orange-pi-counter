@@ -10,7 +10,7 @@ StartLimitBurst=6
 Type=simple
 User=root
 WorkingDirectory=/usr/local/cekloksmk
-ExecStart=/bin/bash -c "source /root/miniforge3/etc/profile.d/conda.sh && conda activate base && uvicorn orangepicounter.main_api:app --host 0.0.0.0"
+ExecStart=/bin/bash -c "source /root/miniforge3/etc/profile.d/conda.sh && conda activate base && uvicorn orangepicounter.main_api:app --host 0.0.0.0 --port 3124"
 Restart=always
 RestartSec=10
 
