@@ -70,12 +70,7 @@ def entry(
     end_time: datetime = Query(..., description="ISO end timestamp"),
 ) -> Dict:
     counts = _get_metric_counts(camera_id, MetricType.ENTRY, division, start_time, end_time)
-    return {
-        "camera_id": camera_id,
-        "metric": MetricType.ENTRY.value,
-        "division": division,
-        "counts": counts,
-    }
+    return counts
 
 @app.get("/exit")
 def exit_counts(
@@ -85,12 +80,7 @@ def exit_counts(
     end_time: datetime = Query(..., description="ISO end timestamp"),
 ) -> Dict:
     counts = _get_metric_counts(camera_id, MetricType.EXIT, division, start_time, end_time)
-    return {
-        "camera_id": camera_id,
-        "metric": MetricType.EXIT.value,
-        "division": division,
-        "counts": counts,
-    }
+    return counts
 
 @app.get("/moving")
 def moving(
@@ -100,12 +90,7 @@ def moving(
     end_time: datetime = Query(...),
 ) -> Dict:
     counts = _get_metric_counts(camera_id, MetricType.MOVING, division, start_time, end_time)
-    return {
-        "camera_id": camera_id,
-        "metric": MetricType.MOVING.value,
-        "division": division,
-        "counts": counts,
-    }
+    return counts
 
 @app.get("/suspicious")
 def suspicious(
@@ -115,12 +100,7 @@ def suspicious(
     end_time: datetime = Query(...),
 ) -> Dict:
     counts = _get_metric_counts(camera_id, MetricType.SUSPICIOUS, division, start_time, end_time)
-    return {
-        "camera_id": camera_id,
-        "metric": MetricType.SUSPICIOUS.value,
-        "division": division,
-        "counts": counts,
-    }
+    return counts
 
 # Reset endpoints
 @app.get("/reset")
@@ -131,12 +111,7 @@ def reset_counts(
     end_time: datetime = Query(...),
 ) -> Dict:
     counts = _get_metric_counts(camera_id, MetricType.RESET, division, start_time, end_time)
-    return {
-        "camera_id": camera_id,
-        "metric": MetricType.RESET.value,
-        "division": division,
-        "counts": counts,
-    }
+    return counts
 
 @app.post("/set_reset")
 def set_reset(
@@ -194,6 +169,8 @@ def aggregate_entry(
     start_time: datetime = Query(..., description="ISO start timestamp"),
     end_time: datetime = Query(..., description="ISO end timestamp"),
 ) -> List[Dict]:
+    # mock
+    return [{"time": str(datetime.now()), "value": 5}, {"time": str(datetime.now()), "value": 7}]
     return _aggregate_metric_counts(MetricType.ENTRY, division, start_time, end_time)
 
 @app.get("/aggregate/exit")
