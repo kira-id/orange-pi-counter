@@ -7,7 +7,12 @@ import time
 from uuid import uuid4
 
 from orangepicounter.config import Config
-from orangepicounter.database.mysql_db import init_tables, insert_count
+from orangepicounter.database.local_db import (
+    init_tables,
+    insert_count,
+    set_movement,
+    set_suspicious,
+)
 from orangepicounter.utils import CountManager, MetricType
 from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
@@ -80,10 +85,15 @@ def run(cap, camera_id):
 
     tracks = {}
     countdowns = {}
+
+    # prepare the data handling
+    set_movement(camera_id, False)
+    set_suspicious(camera_id, False)
     count_manager = CountManager()
+
     frame_counter = 0
     time_passed = time.time()
-    status = None
+    status = 0
 
     init_tables(camera_id)
 
@@ -172,7 +182,7 @@ def run(cap, camera_id):
             status = store_counts(count_manager=count_manager, camera_id=camera_id)
             time_passed = time.time()
 
-            if status is not None:
+            if status != 0:
                 break
 
         # optional viz
@@ -198,8 +208,12 @@ def run(cap, camera_id):
     #     "suspicious": count_manager.suspicious,
     # })
 
+
+"""
+Status has to be 0, otherwise it is moving or suspicious
+"""
 def store_counts(count_manager: CountManager, camera_id: str):
-    status = None
+    status = 0
 
     if count_manager.entries > 0:
         insert_count(
@@ -222,26 +236,28 @@ def store_counts(count_manager: CountManager, camera_id: str):
         count_manager.exits = 0
 
     if count_manager.moving:
-        insert_count(
-            camera_id,
-            MetricType.MOVING,
-            "second",
-            count_manager.last_camera_movement_time,
-            int(count_manager.moving)
-        )
+        # insert_count(
+        #     camera_id,
+        #     MetricType.MOVING,
+        #     "second",
+        #     count_manager.last_camera_movement_time,
+        #     int(count_manager.moving)
+        # )
+        set_movement(camera_id, True)
         count_manager.moving = False
-        status = MetricType.MOVING
+        status = 1
 
     if count_manager.suspicious:
-        insert_count(
-            camera_id,
-            MetricType.SUSPICIOUS,
-            "second",
-            count_manager.last_suspicious_time,
-            int(count_manager.suspicious)
-        )
+        # insert_count(
+        #     camera_id,
+        #     MetricType.SUSPICIOUS,
+        #     "second",
+        #     count_manager.last_suspicious_time,
+        #     int(count_manager.suspicious)
+        # )
+        set_suspicious(camera_id, True)
         count_manager.suspicious = False
-        status = MetricType.SUSPICIOUS
+        status = 1
 
     count_manager.reset_flags()
 

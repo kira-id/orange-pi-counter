@@ -12,9 +12,12 @@ class PersistentStorage:
     atomic writes and file-based locking to ensure exclusive access.
     """
 
-    def __init__(self):
+    def __init__(self, ram=False):
         # Create the base directory for storage
-        self.root_dir = os.path.join(Config.ROOT_DIRECTORY, "persistent")
+        self.root_dir = os.path.join(
+            Config.ROOT_DIRECTORY if not ram else Config.ROOT_TEMP_DIRECTORY,
+            "persistent",
+        )
         os.makedirs(self.root_dir, exist_ok=True)
 
     def _get_filepath(self, key):

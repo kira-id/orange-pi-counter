@@ -12,9 +12,9 @@ from orangepicounter.config import Config
 class MetricType(Enum):
     ENTRY = "entry"
     EXIT = "exit"
-    MOVING = "moving"
-    SUSPICIOUS = "suspicious"
-    RESET = "reset"
+    # MOVING = "moving"
+    # SUSPICIOUS = "suspicious"
+    # RESET = "reset"
     
 class CountManager:
     def __init__(self):

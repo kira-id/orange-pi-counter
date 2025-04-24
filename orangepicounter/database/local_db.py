@@ -8,9 +8,12 @@ from typing import List, Dict, Union
 
 from orangepicounter.utils import MetricType
 from orangepicounter.config import Config
+from orangepicounter.helpers.storage import PersistentStorage
 
 # Engine & metadata
 engine: Engine = create_engine(Config.DATABASE_URL)
+storage = PersistentStorage(ram=True)
+
 metadata = MetaData()
 
 # Table structure
@@ -74,27 +77,57 @@ def init_tables(camera_id: str):
             _table_for(camera_id, metric.value, division)
     metadata.create_all(engine)
 
+def set_pause(
+    camera_name: str,
+    value: bool,
+):
+    storage.set(f"{camera_name}_pause", int(value))
+
+def get_pause(camera_name: str) -> bool:
+    return bool(storage.get(f"{camera_name}_pause"))
+
+def set_movement(
+    camera_name: str,
+    value: bool,
+):
+    storage.set(f"{camera_name}_movement", int(value))
+
+def get_movement(camera_name: str) -> bool:
+    return bool(storage.get(f"{camera_name}_movement"))
+
+def set_suspicious(
+    camera_name: str,
+    value: bool,
+):
+    storage.set(f"{camera_name}_suspicious", int(value))
+
+def get_suspicious(camera_name: str) -> bool:
+    return bool(storage.get(f"{camera_name}_suspicious"))
+
+
 # Example usage
 if __name__ == "__main__":
-    # Initialize tables for a camera
-    init_tables("camera_123")
+    pass
 
-    # Example inserts
-    now = datetime.now()
-    
-    # Using MetricType enum
-    insert_count("camera_123", MetricType.MOVING, "second", now, 15)
-    insert_count("camera_123", MetricType.ENTRY, "second", now, 1)
-    
-    # Using string values
-    insert_count("camera_123", "exit", "second", now, 2)
-    insert_count("camera_123", "suspicious", "minute", now, 0)
-    
-    # Query example
-    counts = get_counts("camera_123", MetricType.MOVING, "second", 
-                       now - timedelta(hours=1), now)
-    print(f"Movement counts: {counts}")
+    # # Initialize tables for a camera
+    # init_tables("camera_123")
 
-    # Get available divisions
-    divisions = get_available_divisions("camera_123", "entry")
-    print(f"Available divisions for entry: {divisions}")
+    # # Example inserts
+    # now = datetime.now()
+    
+    # # Using MetricType enum
+    # insert_count("camera_123", MetricType.MOVING, "second", now, 15)
+    # insert_count("camera_123", MetricType.ENTRY, "second", now, 1)
+    
+    # # Using string values
+    # insert_count("camera_123", "exit", "second", now, 2)
+    # insert_count("camera_123", "suspicious", "minute", now, 0)
+    
+    # # Query example
+    # counts = get_counts("camera_123", MetricType.MOVING, "second", 
+    #                    now - timedelta(hours=1), now)
+    # print(f"Movement counts: {counts}")
+
+    # # Get available divisions
+    # divisions = get_available_divisions("camera_123", "entry")
+    # print(f"Available divisions for entry: {divisions}")

@@ -72,8 +72,16 @@ class Config:
     MOVING_DELAY = 60  # seconds
 
     ROOT_DIRECTORY = "/usr/local/cekloksmk"
+    ROOT_TEMP_DIRECTORY = "/dev/shm"
 
     SD_CARD_TOTAL_STORAGE_THRESHOLD = 0.9
+
+    # For MQTT
+    BROKER_HOST = "97bb95f064eb46829b3cd883bfce8061.s1.eu.hivemq.cloud"
+    BROKER_PORT = 8883
+    USERNAME = "samsam"
+    PASSWORD = REDACTED_SECRET_0
+    KEEPALIVE = 60
 
 # Optimize OpenCV performance
 cv2.setUseOptimized(True)

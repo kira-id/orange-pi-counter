@@ -12,3 +12,6 @@ pymysql
 
 aiomysql
 cryptography
+scapy
+
+paho-mqtt

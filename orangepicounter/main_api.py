@@ -1,24 +1,36 @@
-from collections import defaultdict
-from fastapi import FastAPI, Query, Form, HTTPException
+import json
+import logging
+import time
+import argparse
 from datetime import datetime
 from typing import Dict, List
+import paho.mqtt.client as mqtt
 
 from orangepicounter.utils import MetricType
-from orangepicounter.database.mysql_db import (
+from orangepicounter.database.local_db import (
     init_tables,
-    insert_count,
     get_counts,
+    set_pause,
+    get_movement,
+    get_suspicious,
 )
-from orangepicounter.helpers.storage import PersistentStorage
-from orangepicounter.helpers.router_devices import get_devices
+from config import Config
 
-app = FastAPI()
-storage = PersistentStorage()
+# Load MQTT configuration
+BROKER = Config.BROKER_HOST
+PORT = Config.BROKER_PORT
+USERNAME = Config.USERNAME
+PASSWORD = Config.PASSWORD
+KEEPALIVE = Config.KEEPALIVE
 
-def _ensure_camera(camera_id: str):
-    # Ensure all tables for this camera exist
-    init_tables(camera_id)
-
+# Topic patterns
+# Request:    camera/{camera_id}/{metric}/request
+# Response:   camera/{camera_id}/{metric}/response
+# Error:      camera/{camera_id}/{metric}/error
+# Pause cmd:  camera/{camera_id}/pause
+# Pause ack:  camera/{camera_id}/pause/ack
+# Movement:   camera/{camera_id}/movement
+# Suspicious: camera/{camera_id}/suspicious
 
 def _get_metric_counts(
     camera_id: str,
@@ -27,172 +39,96 @@ def _get_metric_counts(
     start_time: datetime,
     end_time: datetime,
 ) -> List[Dict]:
-    _ensure_camera(camera_id)
-    counts = get_counts(camera_id, metric, division, start_time, end_time)
-    if not counts:
-        raise HTTPException(status_code=404, detail=f"No {metric.value} counts found")
-    return counts
+    init_tables(camera_id)
+    return get_counts(camera_id, metric, division, start_time, end_time)
 
+def on_connect(client, userdata, flags, rc):
+    logging.info(f"Connected with result code {rc}")
+    client.subscribe(f"camera/{userdata['camera_id']}/+/request")
+    client.subscribe(f"camera/{userdata['camera_id']}/pause")
 
-def _aggregate_metric_counts(
-    metric: MetricType,
-    division: str,
-    start_time: datetime,
-    end_time: datetime,
-) -> List[Dict]:
-    aggregated = defaultdict(int)
-    camera_ids = [device[1] for device in get_devices()]
-    for camera_id in camera_ids:
-        _ensure_camera(camera_id)
-        counts = get_counts(camera_id, metric, division, start_time, end_time)
-        if not counts:
-            continue
-        for entry in counts:
-            time = entry['time']
-            aggregated[time] += entry['count']
-    sorted_entries = sorted(
-        [{'time': time, 'count': count} for time, count in aggregated.items()],
-        key=lambda x: x['time'],
+def on_message(client, userdata, msg):
+    topic_parts = msg.topic.split('/')
+    if len(topic_parts) < 3:
+        return
+
+    camera_id = userdata['camera_id']
+    action = topic_parts[2]
+
+    if action == 'pause':
+        try:
+            payload = json.loads(msg.payload)
+            value = bool(payload.get('value', False))
+            set_pause(camera_id, value)
+            ack_topic = f"camera/{camera_id}/pause/ack"
+            client.publish(ack_topic, json.dumps({"message": f"Pause set to {value}"}))
+        except Exception as e:
+            logging.error(f"Invalid pause payload: {e}")
+        return
+
+    # Metric request
+    if action.lower() in [m.value for m in MetricType]:
+        try:
+            data = json.loads(msg.payload)
+            division = data['division']
+            start_time = datetime.fromisoformat(data['start_time'])
+            end_time = datetime.fromisoformat(data['end_time'])
+            metric = MetricType(action.lower())
+            counts = _get_metric_counts(camera_id, metric, division, start_time, end_time)
+            resp_topic = f"camera/{camera_id}/{action}/response"
+            client.publish(resp_topic, json.dumps(counts, default=str))
+        except Exception as e:
+            err_topic = f"camera/{camera_id}/{action}/error"
+            client.publish(err_topic, json.dumps({"error": str(e)}))
+    else:
+        logging.warning(f"Unknown action: {action}")
+
+def publish_events_loop(client, camera_id: str):
+    """
+    Loop every second to check movement and suspicious flags,
+    and publish events when True.
+    """
+    while True:
+        try:
+            if get_movement(camera_id):
+                topic = f"camera/{camera_id}/movement"
+                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}))
+            if get_suspicious(camera_id):
+                topic = f"camera/{camera_id}/suspicious"
+                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}))
+        except Exception as e:
+            logging.error(f"Error in event loop for camera {camera_id}: {e}")
+        time.sleep(1)
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="MQTT camera service for movement and metrics")
+    parser.add_argument(
+        '--camera-id', '-c',
+        required=True,
+        help='Unique camera identifier'
     )
-    return sorted_entries
+    return parser.parse_args()
 
-# Health check / demo
-@app.get("/hello")
-def hello_world() -> Dict[str, str]:
-    return {"value": "world"}
+def main():
+    args = parse_args()
+    camera_id = args.camera_id
 
-# Per-camera metric endpoints
-@app.get("/entry")
-def entry(
-    camera_id: str = Query(..., description="Camera ID"),
-    division: str = Query(..., description="Time unit (e.g. 'second','minute')"),
-    start_time: datetime = Query(..., description="ISO start timestamp"),
-    end_time: datetime = Query(..., description="ISO end timestamp"),
-) -> Dict:
-    counts = _get_metric_counts(camera_id, MetricType.ENTRY, division, start_time, end_time)
-    return counts
+    logging.basicConfig(level=logging.INFO)
+    client = mqtt.Client(userdata={'camera_id': camera_id})
+    client.username_pw_set(USERNAME, PASSWORD)
+    client.on_connect = on_connect
+    client.on_message = on_message
 
-@app.get("/exit")
-def exit_counts(
-    camera_id: str = Query(..., description="Camera ID"),
-    division: str = Query(..., description="Time unit"),
-    start_time: datetime = Query(..., description="ISO start timestamp"),
-    end_time: datetime = Query(..., description="ISO end timestamp"),
-) -> Dict:
-    counts = _get_metric_counts(camera_id, MetricType.EXIT, division, start_time, end_time)
-    return counts
+    client.connect(BROKER, PORT, KEEPALIVE)
+    # Start background loop for events
+    client.loop_start()
+    try:
+        publish_events_loop(client, camera_id)
+    except KeyboardInterrupt:
+        logging.info("Shutting down...")
+    finally:
+        client.loop_stop()
+        client.disconnect()
 
-@app.get("/moving")
-def moving(
-    camera_id: str = Query(...),
-    division: str = Query(...),
-    start_time: datetime = Query(...),
-    end_time: datetime = Query(...),
-) -> Dict:
-    counts = _get_metric_counts(camera_id, MetricType.MOVING, division, start_time, end_time)
-    return counts
-
-@app.get("/suspicious")
-def suspicious(
-    camera_id: str = Query(...),
-    division: str = Query(...),
-    start_time: datetime = Query(...),
-    end_time: datetime = Query(...),
-) -> Dict:
-    counts = _get_metric_counts(camera_id, MetricType.SUSPICIOUS, division, start_time, end_time)
-    return counts
-
-# Reset endpoints
-@app.get("/reset")
-def reset_counts(
-    camera_id: str = Query(...),
-    division: str = Query(...),
-    start_time: datetime = Query(...),
-    end_time: datetime = Query(...),
-) -> Dict:
-    counts = _get_metric_counts(camera_id, MetricType.RESET, division, start_time, end_time)
-    return counts
-
-@app.post("/set_reset")
-def set_reset(
-    camera_id: str = Form(..., description="Camera ID"),
-    division: str = Form(..., description="Time unit"),
-    time: datetime = Form(..., description="ISO timestamp for the reset"),
-) -> Dict:
-    _ensure_camera(camera_id)
-    insert_count(camera_id, MetricType.RESET, division, time, 0)
-    return {
-        "message": "Reset recorded",
-        "camera_id": camera_id,
-        "metric": MetricType.RESET.value,
-        "division": division,
-        "time": time,
-        "value": 0,
-    }
-
-# Camera naming
-@app.post("/camera_name")
-def set_camera_name(
-    camera_id: str = Form(...),
-    new_camera_name: str = Form(...),
-) -> Dict[str, str]:
-    storage.set(f"name_of_{camera_id}", new_camera_name)
-    return {"message": "Name stored"}
-
-@app.get("/camera_name/{camera_id}")
-def get_camera_name(camera_id: str) -> Dict[str, str]:
-    value = storage.get(f"name_of_{camera_id}")
-    if value is None:
-        raise HTTPException(status_code=404, detail=f"No name found for camera '{camera_id}'")
-    return {"name": value}
-
-# Device listing
-@app.get("/devices")
-def get_local_devices() -> List[str]:
-    return [device[1] for device in get_devices()]
-
-# Pause/resume storage flag
-@app.post("/pause")
-def set_pause() -> Dict[str, str]:
-    storage.set("is_paused", "true")
-    return {"message": "Now paused"}
-
-@app.post("/resume")
-def set_resume() -> Dict[str, str]:
-    storage.set("is_paused", "false")
-    return {"message": "Now resumed"}
-
-# Aggregate endpoints across all cameras
-@app.get("/aggregate/entry")
-def aggregate_entry(
-    division: str = Query(..., description="Time unit (e.g. 'second','minute')"),
-    start_time: datetime = Query(..., description="ISO start timestamp"),
-    end_time: datetime = Query(..., description="ISO end timestamp"),
-) -> List[Dict]:
-    # mock
-    return [{"time": str(datetime.now()), "value": 5}, {"time": str(datetime.now()), "value": 7}]
-    return _aggregate_metric_counts(MetricType.ENTRY, division, start_time, end_time)
-
-@app.get("/aggregate/exit")
-def aggregate_exit(
-    division: str = Query(..., description="Time unit (e.g. 'second','minute')"),
-    start_time: datetime = Query(..., description="ISO start timestamp"),
-    end_time: datetime = Query(..., description="ISO end timestamp"),
-) -> List[Dict]:
-    return _aggregate_metric_counts(MetricType.EXIT, division, start_time, end_time)
-
-@app.get("/aggregate/moving")
-def aggregate_moving(
-    division: str = Query(..., description="Time unit (e.g. 'second','minute')"),
-    start_time: datetime = Query(..., description="ISO start timestamp"),
-    end_time: datetime = Query(..., description="ISO end timestamp"),
-) -> List[Dict]:
-    return _aggregate_metric_counts(MetricType.MOVING, division, start_time, end_time)
-
-@app.get("/aggregate/suspicious")
-def aggregate_suspicious(
-    division: str = Query(..., description="Time unit (e.g. 'second','minute')"),
-    start_time: datetime = Query(..., description="ISO start timestamp"),
-    end_time: datetime = Query(..., description="ISO end timestamp"),
-) -> List[Dict]:
-    return _aggregate_metric_counts(MetricType.SUSPICIOUS, division, start_time, end_time)
+if __name__ == '__main__':
+    main()
