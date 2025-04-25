@@ -203,22 +203,8 @@ def run(cap, camera_id):
             # get current UTC time as string
             timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-            # compute the bottom-left corner of the text
-            text_x = 10
-            text_y = vis.shape[0] - 10  # vis.shape[0] is the image height
-
-            # put the text on the image
-            cv2.putText(vis,
-                        timestamp,
-                        (text_x, text_y),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.3,
-                        (0, 255, 255),
-                        1,
-                        lineType=cv2.LINE_AA)
-
             # 2) now continue with your display and debug-frame logic:
-            vis = display_frame(vis, count_manager)
+            vis = display_frame(vis, count_manager, timestamp)
             set_debugframe(camera_id, datetime.now(UTC), serialize_opencv(vis))
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
