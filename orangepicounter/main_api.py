@@ -92,16 +92,19 @@ def on_message(client, userdata, msg):
     if action.lower() in [m.value for m in MetricType]:
         try:
             data = json.loads(msg.payload)
-            division = "second"
+            division = "second"  # hardcoded for now
             start_time = datetime.fromisoformat(data['start_time'])
             end_time = datetime.fromisoformat(data['end_time'])
             metric = MetricType(action.lower())
             counts = _get_metric_counts(camera_id, metric, division, start_time, end_time)
             resp_topic = f"camera/{camera_id}/{action}/response"
-            client.publish(resp_topic, json.dumps(counts, default=str), qos=1)
+            client.publish(resp_topic, json.dumps({
+                "data": counts,
+                "correlation": data.get('correlation'),
+            }, default=str), qos=1)
         except Exception as e:
             err_topic = f"camera/{camera_id}/{action}/error"
-            client.publish(err_topic, json.dumps({"error": str(e)}), qos=1)
+            client.publish(err_topic, json.dumps({"error": str(e), "correlation": data.get('correlation'),}), qos=1)
     else:
         logging.warning(f"Unknown action: {action}")
 
