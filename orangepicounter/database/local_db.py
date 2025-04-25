@@ -129,7 +129,7 @@ def set_debugframe(
         }
     )
 
-def get_debugframe(camera_name: str) -> Optional[Tuple[cv2.Mat, str]]:
+def get_debugframe(camera_name: str):
     """
     Returns a tuple of (frame, timestamp), or None if not found.
     """

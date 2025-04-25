@@ -5,7 +5,6 @@ import argparse
 from datetime import UTC, datetime
 from typing import Dict, List
 import paho.mqtt.client as paho
-from paho import mqtt
 
 from orangepicounter.utils import MetricType
 from orangepicounter.database.local_db import (
@@ -16,7 +15,6 @@ from orangepicounter.database.local_db import (
     get_suspicious,
     set_shouldvisualize,
     get_shouldvisualize,
-    set_debugframe,
     get_debugframe,
 )
 from orangepicounter.config import Config
@@ -166,7 +164,7 @@ def main():
     client.on_connect = on_connect
 
     # Enable TLS
-    client.tls_set(tls_version=mqtt.client.ssl.PROTOCOL_TLS)
+    client.tls_set(tls_version=paho.ssl.PROTOCOL_TLS)
     client.username_pw_set(USERNAME, PASSWORD)
     client.connect(BROKER, PORT, KEEPALIVE)
 
