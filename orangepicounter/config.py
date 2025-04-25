@@ -41,7 +41,7 @@ class Config:
         'current': (0, 255, 0),
         'tracked': (0, 0, 255)
     }
-    VISUALIZE_FRAME_SIZE = (640, 360)
+    VISUALIZE_FRAME_SIZE = (160, 90)
 
     # Motion detection
     MOVEMENT_RATIO_THRESHOLD = 0.8

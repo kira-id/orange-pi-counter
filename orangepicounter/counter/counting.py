@@ -195,11 +195,37 @@ def run(cap, camera_id):
 
         # optional viz
         if get_shouldvisualize(camera_id):
-            vis = frame.copy()
-            vis = cv2.resize(vis, Config.VISUALIZE_FRAME_SIZE)
+            vis = cv2.resize(frame, Config.VISUALIZE_FRAME_SIZE)
             draw_detections(vis, current_objs)
             draw_tracks(vis, tracks)
 
+            # 1) after drawing your detections and tracks, but before display_frame:
+            # get current UTC time as string
+            timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+            # choose font, scale, color and thickness
+            font       = cv2.FONT_HERSHEY_SIMPLEX
+            scale      = 0.6
+            thickness  = 1
+            color      = (0, 255, 255)  # yellow-ish, you can tweak
+            margin_px  = 10
+
+            # compute the bottom-left corner of the text
+            text_size, _ = cv2.getTextSize(timestamp, font, scale, thickness)
+            text_x = margin_px
+            text_y = vis.shape[0] - margin_px  # vis.shape[0] is the image height
+
+            # put the text on the image
+            cv2.putText(vis,
+                        timestamp,
+                        (text_x, text_y),
+                        font,
+                        scale,
+                        color,
+                        thickness,
+                        lineType=cv2.LINE_AA)
+
+            # 2) now continue with your display and debug-frame logic:
             vis = display_frame(vis, count_manager)
             set_debugframe(camera_id, datetime.now(UTC), serialize_opencv(vis))
 
