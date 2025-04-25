@@ -2,7 +2,7 @@ import json
 import logging
 import time
 import argparse
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Dict, List
 import paho.mqtt.client as paho
 from paho import mqtt
@@ -95,11 +95,11 @@ def publish_events_loop(client, camera_id: str):
         try:
             if get_movement(camera_id):
                 topic = f"camera/{camera_id}/movement"
-                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}), qos=1)
+                client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
                 logging.debug("Published movement event")
             if get_suspicious(camera_id):
                 topic = f"camera/{camera_id}/suspicious"
-                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}), qos=1)
+                client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
                 logging.debug("Published suspicious event")
         except Exception as e:
             logging.error(f"Error in event loop for camera {camera_id}: {e}")
