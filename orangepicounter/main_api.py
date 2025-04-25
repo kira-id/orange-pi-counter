@@ -117,6 +117,7 @@ def parse_args():
 def main():
     args = parse_args()
     camera_id = args.camera_id
+    camera_id = camera_id.replace(':', '')  # clean the id
 
     logging.basicConfig(level=logging.INFO)
     client = paho.Client(client_id=camera_id, userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)

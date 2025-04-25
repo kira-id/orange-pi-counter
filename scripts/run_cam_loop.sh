@@ -45,12 +45,13 @@ if [ $# -ne 1 ]; then
 fi
 
 TARGET_MAC="$1"
+CLEAN_MAC="${TARGET_MAC//:/}"
 FOUND_IP=$(lookup_ip_for_mac "$TARGET_MAC")
 
 if [ -n "$FOUND_IP" ]; then
   echo "✅ IP address for MAC $TARGET_MAC is $FOUND_IP"
 
-  python3 -m orangepicounter.main_cam --ip "$FOUND_IP" --mac "$TARGET_MAC"
+  python3 -m orangepicounter.main_cam --ip "$FOUND_IP" --mac "$CLEAN_MAC"
 
   exit 0
 else
