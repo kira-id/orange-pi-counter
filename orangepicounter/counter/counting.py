@@ -205,13 +205,12 @@ def run(cap, camera_id):
 
             # choose font, scale, color and thickness
             font       = cv2.FONT_HERSHEY_SIMPLEX
-            scale      = 0.6
+            scale      = 0.3
             thickness  = 1
             color      = (0, 255, 255)  # yellow-ish, you can tweak
             margin_px  = 10
 
             # compute the bottom-left corner of the text
-            text_size, _ = cv2.getTextSize(timestamp, font, scale, thickness)
             text_x = margin_px
             text_y = vis.shape[0] - margin_px  # vis.shape[0] is the image height
 

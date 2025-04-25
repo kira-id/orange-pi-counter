@@ -75,7 +75,7 @@ def draw_tracks(vis, tracks, current_ids=None):
 
         # Track ID text at center
         cv2.putText(vis, f"T{tid[:6]}", (x + w//2, y + h//2), 
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.4,
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.3,
                     Config.RECTANGLE_COLORS['tracked'], 1)
 
 
@@ -114,17 +114,17 @@ def display_frame(vis, count_manager):
                 f"IN: {count_manager.entries}",
                 (px, py),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
+                0.3,
                 Config.RECTANGLE_COLORS['current'],
-                2)
+                1)
 
     cv2.putText(vis,
                 f"OUT: {count_manager.exits}",
                 (px, py + 30),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
+                0.3,
                 Config.RECTANGLE_COLORS['tracked'],
-                2)
+                1)
 
     # cv2.imshow('Tracking', vis)
     # # return True if 'q' pressed
