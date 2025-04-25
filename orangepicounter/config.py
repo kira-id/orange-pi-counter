@@ -67,7 +67,7 @@ class Config:
     TIME_UNITS = ["second", "minute", "hour", "day", "month"]
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
 
-    MOVING_DELAY = 60  # seconds
+    MOVING_DELAY = 5  # seconds
 
     ROOT_DIRECTORY = "/usr/local/cekloksmk"
     ROOT_TEMP_DIRECTORY = "/dev/shm"

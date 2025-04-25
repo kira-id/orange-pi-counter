@@ -106,24 +106,46 @@ def on_message(client, userdata, msg):
         logging.warning(f"Unknown action: {action}")
 
 
-def publish_events_loop(client, camera_id: str, viz_interval: float):
+def publish_events_loop(client, camera_id: str,
+                        movement_interval: float = 1.0,
+                        viz_interval: float = 0.2):
     """
-    Loop every second to check movement, suspicious, and visualization flags,
-    and publish events when True.
-    Visualization publishes frame at given viz_interval (seconds).
+    Loop to check movement, suspicious, and visualization flags and publish events.
+    - movement and suspicious checks run every `movement_interval` seconds (default 1s)
+    - visualization runs every `viz_interval` seconds (default 0.2s)
     """
+    last_move_time = time.time()
+    last_susp_time = time.time()
     last_viz_time = time.time()
+    # determine sleep interval to be the smaller of the two
+    sleep_interval = min(movement_interval, viz_interval)
+
     while True:
+        now = time.time()
         try:
-            now = time.time()
-            if get_movement(camera_id):
-                topic = f"camera/{camera_id}/movement"
-                client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
-                # logging.debug("Published movement event")
-            if get_suspicious(camera_id):
-                topic = f"camera/{camera_id}/suspicious"
-                client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
-                # logging.debug("Published suspicious event")
+            # check movement
+            if now - last_move_time >= movement_interval:
+                if get_movement(camera_id):
+                    topic = f"camera/{camera_id}/movement"
+                    client.publish(
+                        topic,
+                        json.dumps({"timestamp": datetime.now(UTC).isoformat()}),
+                        qos=1
+                    )
+                last_move_time = now
+
+            # check suspicious
+            if now - last_susp_time >= movement_interval:
+                if get_suspicious(camera_id):
+                    topic = f"camera/{camera_id}/suspicious"
+                    client.publish(
+                        topic,
+                        json.dumps({"timestamp": datetime.now(UTC).isoformat()}),
+                        qos=1
+                    )
+                last_susp_time = now
+
+            # check visualization
             if get_shouldvisualize(camera_id) and (now - last_viz_time) >= viz_interval:
                 frame_rec = get_debugframe(camera_id)
                 if frame_rec:
@@ -131,11 +153,12 @@ def publish_events_loop(client, camera_id: str, viz_interval: float):
                     viz_topic = f"camera/{camera_id}/visualization"
                     payload = {"frame": b64_frame}
                     client.publish(viz_topic, json.dumps(payload), qos=1)
-                    # logging.debug("Published visualization frame")
                 last_viz_time = now
+
         except Exception as e:
             logging.error(f"Error in event loop for camera {camera_id}: {e}")
-        time.sleep(0.1)
+
+        time.sleep(sleep_interval)
 
 
 def parse_args():
@@ -148,8 +171,14 @@ def parse_args():
     parser.add_argument(
         '--viz-interval', '-v',
         type=float,
-        default=0.5,
+        default=0.2,
         help='Interval in seconds between visualization publishes'
+    )
+    parser.add_argument(
+        '--movement-interval', '-m',
+        type=float,
+        default=1.0,
+        help='Interval in seconds between movement publishes'
     )
     return parser.parse_args()
 
@@ -158,6 +187,7 @@ def main():
     args = parse_args()
     camera_id = args.camera_id.replace(':', '')  # clean the id
     viz_interval = args.viz_interval
+    movement_interval = args.movement_interval
 
     logging.basicConfig(level=logging.INFO)
     client = paho.Client(client_id=camera_id, userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)
@@ -173,7 +203,7 @@ def main():
     # Start background loop for events
     client.loop_start()
     try:
-        publish_events_loop(client, camera_id, viz_interval)
+        publish_events_loop(client, camera_id, movement_interval= movement_interval, viz_interval=viz_interval)
     except KeyboardInterrupt:
         logging.info("Shutting down...")
     finally:
