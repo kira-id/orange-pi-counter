@@ -95,7 +95,7 @@ def draw_dashed_rectangle(img, pt1, pt2, color, thickness=1, dash_length=10):
         cv2.line(img, (x2, y), (x2, min(y+dash_length, y2)), color, thickness)
 
 
-def display_frame(vis, count_manager):
+def display_frame(vis, count_manager, timestamp, margin_px = 10):
     # vis is the full BGR frame; we no longer crop by border_size
 
     h, w = vis.shape[:2]
@@ -109,22 +109,35 @@ def display_frame(vis, count_manager):
     cv2.line(vis, (0, y_bottom), (w, y_bottom), (255, 255, 255), 1)
 
     # Draw counters at the configured pixel position
-    px, py = Config.VISUALIZE_COUNTER_POSITION
     cv2.putText(vis,
                 f"IN: {count_manager.entries}",
-                (px, py),
+                (margin_px, margin_px),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.3,
+                0.2,
                 Config.RECTANGLE_COLORS['current'],
                 1)
 
     cv2.putText(vis,
                 f"OUT: {count_manager.exits}",
-                (px, py + 30),
+                (margin_px, margin_px * 2),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.3,
+                0.2,
                 Config.RECTANGLE_COLORS['tracked'],
                 1)
+
+    # compute the bottom-left corner of the text
+    text_x = margin_px
+    text_y = vis.shape[0] - margin_px  # vis.shape[0] is the image height
+
+    # put the text on the image
+    cv2.putText(vis,
+                timestamp,
+                (text_x, text_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.3,
+                (0, 255, 255),
+                1,
+                lineType=cv2.LINE_AA)
 
     # cv2.imshow('Tracking', vis)
     # # return True if 'q' pressed

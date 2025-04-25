@@ -34,7 +34,6 @@ class Config:
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
     BORDER_PROXIMITY_TOP_RATIO = 0.3      # Height-based
     DIRECTION_THRESHOLD_RATIO = 0.1       # Height-based
-    VISUALIZE_COUNTER_POSITION = (10, 30) # (Width, Height)
 
     # Visualization
     RECTANGLE_COLORS = {

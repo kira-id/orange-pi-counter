@@ -203,25 +203,18 @@ def run(cap, camera_id):
             # get current UTC time as string
             timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-            # choose font, scale, color and thickness
-            font       = cv2.FONT_HERSHEY_SIMPLEX
-            scale      = 0.3
-            thickness  = 1
-            color      = (0, 255, 255)  # yellow-ish, you can tweak
-            margin_px  = 10
-
             # compute the bottom-left corner of the text
-            text_x = margin_px
-            text_y = vis.shape[0] - margin_px  # vis.shape[0] is the image height
+            text_x = 10
+            text_y = vis.shape[0] - 10  # vis.shape[0] is the image height
 
             # put the text on the image
             cv2.putText(vis,
                         timestamp,
                         (text_x, text_y),
-                        font,
-                        scale,
-                        color,
-                        thickness,
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.3,
+                        (0, 255, 255),
+                        1,
                         lineType=cv2.LINE_AA)
 
             # 2) now continue with your display and debug-frame logic:
