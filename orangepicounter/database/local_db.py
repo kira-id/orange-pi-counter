@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from sqlalchemy import (
     create_engine, MetaData, Table,
     Column, Integer, DateTime, select, and_

@@ -4,7 +4,8 @@ import time
 import argparse
 from datetime import datetime
 from typing import Dict, List
-import paho.mqtt.client as mqtt
+import paho.mqtt.client as paho
+from paho import mqtt
 
 from orangepicounter.utils import MetricType
 from orangepicounter.database.local_db import (
@@ -14,7 +15,7 @@ from orangepicounter.database.local_db import (
     get_movement,
     get_suspicious,
 )
-from config import Config
+from orangepicounter.config import Config
 
 # Load MQTT configuration
 BROKER = Config.BROKER_HOST
@@ -42,10 +43,12 @@ def _get_metric_counts(
     init_tables(camera_id)
     return get_counts(camera_id, metric, division, start_time, end_time)
 
-def on_connect(client, userdata, flags, rc):
+def on_connect(client, userdata, flags, rc, properties=None):
     logging.info(f"Connected with result code {rc}")
-    client.subscribe(f"camera/{userdata['camera_id']}/+/request")
-    client.subscribe(f"camera/{userdata['camera_id']}/pause")
+    camera_id = userdata['camera_id']
+    # Subscribe with QoS=1 for reliable delivery
+    client.subscribe(f"camera/{camera_id}/+/request", qos=1)
+    client.subscribe(f"camera/{camera_id}/pause", qos=1)
 
 def on_message(client, userdata, msg):
     topic_parts = msg.topic.split('/')
@@ -61,7 +64,7 @@ def on_message(client, userdata, msg):
             value = bool(payload.get('value', False))
             set_pause(camera_id, value)
             ack_topic = f"camera/{camera_id}/pause/ack"
-            client.publish(ack_topic, json.dumps({"message": f"Pause set to {value}"}))
+            client.publish(ack_topic, json.dumps({"message": f"Pause set to {value}"}), qos=1)
         except Exception as e:
             logging.error(f"Invalid pause payload: {e}")
         return
@@ -76,10 +79,10 @@ def on_message(client, userdata, msg):
             metric = MetricType(action.lower())
             counts = _get_metric_counts(camera_id, metric, division, start_time, end_time)
             resp_topic = f"camera/{camera_id}/{action}/response"
-            client.publish(resp_topic, json.dumps(counts, default=str))
+            client.publish(resp_topic, json.dumps(counts, default=str), qos=1)
         except Exception as e:
             err_topic = f"camera/{camera_id}/{action}/error"
-            client.publish(err_topic, json.dumps({"error": str(e)}))
+            client.publish(err_topic, json.dumps({"error": str(e)}), qos=1)
     else:
         logging.warning(f"Unknown action: {action}")
 
@@ -92,10 +95,12 @@ def publish_events_loop(client, camera_id: str):
         try:
             if get_movement(camera_id):
                 topic = f"camera/{camera_id}/movement"
-                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}))
+                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}), qos=1)
+                logging.debug("Published movement event")
             if get_suspicious(camera_id):
                 topic = f"camera/{camera_id}/suspicious"
-                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}))
+                client.publish(topic, json.dumps({"timestamp": datetime.utcnow().isoformat()}), qos=1)
+                logging.debug("Published suspicious event")
         except Exception as e:
             logging.error(f"Error in event loop for camera {camera_id}: {e}")
         time.sleep(1)
@@ -114,12 +119,16 @@ def main():
     camera_id = args.camera_id
 
     logging.basicConfig(level=logging.INFO)
-    client = mqtt.Client(userdata={'camera_id': camera_id})
-    client.username_pw_set(USERNAME, PASSWORD)
+    client = paho.Client(client_id=camera_id, userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)
     client.on_connect = on_connect
+
+    # Enable TLS
+    client.tls_set(tls_version=mqtt.client.ssl.PROTOCOL_TLS)
+    client.username_pw_set(USERNAME, PASSWORD)
+    client.connect(BROKER, PORT, KEEPALIVE)
+
     client.on_message = on_message
 
-    client.connect(BROKER, PORT, KEEPALIVE)
     # Start background loop for events
     client.loop_start()
     try:
