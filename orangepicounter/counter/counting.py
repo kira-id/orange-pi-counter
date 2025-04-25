@@ -201,7 +201,7 @@ def run(cap, camera_id):
             draw_tracks(vis, tracks)
 
             vis = display_frame(vis, count_manager)
-            set_debugframe(camera_id, datetime(UTC), serialize_opencv(vis))
+            set_debugframe(camera_id, datetime.now(UTC), serialize_opencv(vis))
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
 
