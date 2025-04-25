@@ -119,19 +119,19 @@ def publish_events_loop(client, camera_id: str, viz_interval: float):
             if get_movement(camera_id):
                 topic = f"camera/{camera_id}/movement"
                 client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
-                logging.debug("Published movement event")
+                # logging.debug("Published movement event")
             if get_suspicious(camera_id):
                 topic = f"camera/{camera_id}/suspicious"
                 client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
-                logging.debug("Published suspicious event")
+                # logging.debug("Published suspicious event")
             if get_shouldvisualize(camera_id) and (now - last_viz_time) >= viz_interval:
                 frame_rec = get_debugframe(camera_id)
                 if frame_rec:
-                    timestamp, b64_frame = frame_rec
+                    _, b64_frame = frame_rec
                     viz_topic = f"camera/{camera_id}/visualization"
-                    payload = {"timestamp": timestamp, "frame": b64_frame}
+                    payload = {"frame": b64_frame}
                     client.publish(viz_topic, json.dumps(payload), qos=1)
-                    logging.debug("Published visualization frame")
+                    # logging.debug("Published visualization frame")
                 last_viz_time = now
         except Exception as e:
             logging.error(f"Error in event loop for camera {camera_id}: {e}")
