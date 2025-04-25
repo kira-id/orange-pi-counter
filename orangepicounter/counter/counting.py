@@ -194,7 +194,7 @@ def run(cap, camera_id):
                 break
 
         # optional viz
-        if get_shouldvisualize():
+        if get_shouldvisualize(camera_id):
             vis = frame.copy()
             vis = cv2.resize(vis, Config.VISUALIZE_FRAME_SIZE)
             draw_detections(vis, current_objs)
