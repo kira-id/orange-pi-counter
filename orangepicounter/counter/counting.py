@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from orangepicounter.config import Config
 from orangepicounter.database.local_db import (
+    get_pause,
     init_tables,
     insert_count,
     set_movement,
@@ -180,6 +181,10 @@ def run(cap, camera_id):
             >= Config.SYNC_LOCAL_DATABASE_INTERVAL
         ):
             status = store_counts(count_manager=count_manager, camera_id=camera_id)
+            
+            # also check for pause
+            status = 1 if get_pause(camera_id) else status
+
             time_passed = time.time()
 
             if status != 0:
@@ -195,6 +200,8 @@ def run(cap, camera_id):
                 break
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
+
+    print("out of counting loop")
 
     store_counts(count_manager=count_manager, camera_id=camera_id)
 
