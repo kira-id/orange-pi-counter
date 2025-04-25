@@ -113,7 +113,7 @@ def display_frame(vis, count_manager, timestamp, margin_px = 10):
                 f"IN: {count_manager.entries}",
                 (margin_px, margin_px),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.2,
+                0.3,
                 Config.RECTANGLE_COLORS['current'],
                 1)
 
@@ -121,7 +121,7 @@ def display_frame(vis, count_manager, timestamp, margin_px = 10):
                 f"OUT: {count_manager.exits}",
                 (margin_px, margin_px * 2),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.2,
+                0.3,
                 Config.RECTANGLE_COLORS['tracked'],
                 1)
 
