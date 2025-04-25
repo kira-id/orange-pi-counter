@@ -14,6 +14,10 @@ from orangepicounter.database.local_db import (
     set_pause,
     get_movement,
     get_suspicious,
+    set_shouldvisualize,
+    get_shouldvisualize,
+    set_debugframe,
+    get_debugframe,
 )
 from orangepicounter.config import Config
 
@@ -32,6 +36,9 @@ KEEPALIVE = Config.KEEPALIVE
 # Pause ack:  camera/{camera_id}/pause/ack
 # Movement:   camera/{camera_id}/movement
 # Suspicious: camera/{camera_id}/suspicious
+# ShouldVisualize cmd: camera/{camera_id}/visualize
+# Visualize ack: camera/{camera_id}/visualize/ack
+# Visualization frame: camera/{camera_id}/visualization
 
 def _get_metric_counts(
     camera_id: str,
@@ -43,12 +50,15 @@ def _get_metric_counts(
     init_tables(camera_id)
     return get_counts(camera_id, metric, division, start_time, end_time)
 
+
 def on_connect(client, userdata, flags, rc, properties=None):
     logging.info(f"Connected with result code {rc}")
     camera_id = userdata['camera_id']
     # Subscribe with QoS=1 for reliable delivery
     client.subscribe(f"camera/{camera_id}/+/request", qos=1)
     client.subscribe(f"camera/{camera_id}/pause", qos=1)
+    client.subscribe(f"camera/{camera_id}/visualize", qos=1)
+
 
 def on_message(client, userdata, msg):
     topic_parts = msg.topic.split('/')
@@ -69,11 +79,22 @@ def on_message(client, userdata, msg):
             logging.error(f"Invalid pause payload: {e}")
         return
 
+    if action == 'visualize':
+        try:
+            payload = json.loads(msg.payload)
+            value = bool(payload.get('value', False))
+            set_shouldvisualize(camera_id, value)
+            ack_topic = f"camera/{camera_id}/visualize/ack"
+            client.publish(ack_topic, json.dumps({"message": f"Visualize set to {value}"}), qos=1)
+        except Exception as e:
+            logging.error(f"Invalid visualize payload: {e}")
+        return
+
     # Metric request
     if action.lower() in [m.value for m in MetricType]:
         try:
             data = json.loads(msg.payload)
-            division = data['division']
+            division = "second"
             start_time = datetime.fromisoformat(data['start_time'])
             end_time = datetime.fromisoformat(data['end_time'])
             metric = MetricType(action.lower())
@@ -86,13 +107,17 @@ def on_message(client, userdata, msg):
     else:
         logging.warning(f"Unknown action: {action}")
 
-def publish_events_loop(client, camera_id: str):
+
+def publish_events_loop(client, camera_id: str, viz_interval: float):
     """
-    Loop every second to check movement and suspicious flags,
+    Loop every second to check movement, suspicious, and visualization flags,
     and publish events when True.
+    Visualization publishes frame at given viz_interval (seconds).
     """
+    last_viz_time = time.time()
     while True:
         try:
+            now = time.time()
             if get_movement(camera_id):
                 topic = f"camera/{camera_id}/movement"
                 client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
@@ -101,9 +126,19 @@ def publish_events_loop(client, camera_id: str):
                 topic = f"camera/{camera_id}/suspicious"
                 client.publish(topic, json.dumps({"timestamp": datetime.now(UTC).isoformat()}), qos=1)
                 logging.debug("Published suspicious event")
+            if get_shouldvisualize(camera_id) and (now - last_viz_time) >= viz_interval:
+                frame_rec = get_debugframe(camera_id)
+                if frame_rec:
+                    timestamp, b64_frame = frame_rec
+                    viz_topic = f"camera/{camera_id}/visualization"
+                    payload = {"timestamp": timestamp, "frame": b64_frame}
+                    client.publish(viz_topic, json.dumps(payload), qos=1)
+                    logging.debug("Published visualization frame")
+                last_viz_time = now
         except Exception as e:
             logging.error(f"Error in event loop for camera {camera_id}: {e}")
-        time.sleep(1)
+        time.sleep(0.1)
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="MQTT camera service for movement and metrics")
@@ -112,12 +147,19 @@ def parse_args():
         required=True,
         help='Unique camera identifier'
     )
+    parser.add_argument(
+        '--viz-interval', '-v',
+        type=float,
+        default=0.5,
+        help='Interval in seconds between visualization publishes'
+    )
     return parser.parse_args()
+
 
 def main():
     args = parse_args()
-    camera_id = args.camera_id
-    camera_id = camera_id.replace(':', '')  # clean the id
+    camera_id = args.camera_id.replace(':', '')  # clean the id
+    viz_interval = args.viz_interval
 
     logging.basicConfig(level=logging.INFO)
     client = paho.Client(client_id=camera_id, userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)
@@ -133,7 +175,7 @@ def main():
     # Start background loop for events
     client.loop_start()
     try:
-        publish_events_loop(client, camera_id)
+        publish_events_loop(client, camera_id, viz_interval)
     except KeyboardInterrupt:
         logging.info("Shutting down...")
     finally:

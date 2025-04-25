@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import argparse
-from datetime import datetime
+from datetime import UTC, datetime
 import json
 import cv2
 import time
@@ -9,11 +9,14 @@ from uuid import uuid4
 from orangepicounter.config import Config
 from orangepicounter.database.local_db import (
     get_pause,
+    get_shouldvisualize,
     init_tables,
     insert_count,
+    set_debugframe,
     set_movement,
     set_suspicious,
 )
+from orangepicounter.helpers.image import serialize_opencv
 from orangepicounter.utils import CountManager, MetricType
 from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
@@ -191,13 +194,14 @@ def run(cap, camera_id):
                 break
 
         # optional viz
-        if Config.VISUALIZE:
+        if get_shouldvisualize():
             vis = frame.copy()
             vis = cv2.resize(vis, Config.VISUALIZE_FRAME_SIZE)
             draw_detections(vis, current_objs)
             draw_tracks(vis, tracks)
-            if display_frame(vis, count_manager):
-                break
+
+            vis = display_frame(vis, count_manager)
+            set_debugframe(camera_id, datetime(UTC), serialize_opencv(vis))
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
 
@@ -227,7 +231,7 @@ def store_counts(count_manager: CountManager, camera_id: str):
             camera_id,
             MetricType.ENTRY,
             "second",
-            datetime.now(),
+            datetime.now(UTC),
             count_manager.entries
         )
         count_manager.entries = 0
@@ -237,7 +241,7 @@ def store_counts(count_manager: CountManager, camera_id: str):
             camera_id,
             MetricType.EXIT,
             "second",
-            datetime.now(),
+            datetime.now(UTC),
             count_manager.exits
         )
         count_manager.exits = 0

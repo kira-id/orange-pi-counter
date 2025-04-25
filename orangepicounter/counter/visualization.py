@@ -126,6 +126,7 @@ def display_frame(vis, count_manager):
                 Config.RECTANGLE_COLORS['tracked'],
                 2)
 
-    cv2.imshow('Tracking', vis)
-    # return True if 'q' pressed
-    return (cv2.waitKey(1) & 0xFF) == ord('q')
+    # cv2.imshow('Tracking', vis)
+    # # return True if 'q' pressed
+    # return (cv2.waitKey(1) & 0xFF) == ord('q')
+    return vis

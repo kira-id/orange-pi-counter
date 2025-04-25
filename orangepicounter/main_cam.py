@@ -6,10 +6,11 @@ import argparse
 
 from orangepicounter.config import Config
 from orangepicounter.counter.counting import run
+from orangepicounter.database.local_db import get_pause
 
 logger = logging.getLogger(__name__)
 
-class CCTVStreamer:
+class CCTVStreamer:  
     def __init__(self, camera_ip, camera_mac):
         self.camera_ip = camera_ip
         # Use MAC address without colons as identifier
@@ -54,25 +55,31 @@ class CCTVStreamer:
     def process_stream(self):
         """Main stream processing loop"""
         while True:
-            if not self.connect():
-                print("Retrying after failure…")
-                time.sleep(Config.RETRY_DELAY)
-                continue
+            if get_pause(self.camera_name):
+                time.sleep(1)
+            else:
+                if not self.connect():
+                    print("Retrying after failure…")
+                    time.sleep(Config.RETRY_DELAY)
+                    continue
 
-            try:
-                # Call run() directly in the same process
-                run(self.cap, self.camera_name)
-            except Exception as e:
-                logger.error(f"Error during counting: {e}")
-            finally:
-                # After run() stopped, apply MOVING_DELAY
-                print("*Run ended; applying MOVING_DELAY*")
-                time.sleep(Config.MOVING_DELAY)
+                try:
+                    # Call run() directly in the same process
+                    run(self.cap, self.camera_name)
+                except Exception as e:
+                    logger.error(f"Error during counting: {e}")
+                finally:
+                    # After run() stopped, apply MOVING_DELAY
+                    if get_pause(self.camera_name):
+                        time.sleep(1)
+                    else:
+                        print("*Run ended; applying MOVING_DELAY*")
+                        time.sleep(Config.MOVING_DELAY)
 
-            # Cleanup
-            if self.cap:
-                self.cap.release()
-                cv2.destroyAllWindows()
+                # Cleanup
+                if self.cap:
+                    self.cap.release()
+                    cv2.destroyAllWindows()
 
 
 def start_streamer(camera_ip, camera_mac):

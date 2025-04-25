@@ -1,10 +1,12 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
+import base64
 from sqlalchemy import (
     create_engine, MetaData, Table,
     Column, Integer, DateTime, select, and_
 )
 from sqlalchemy.engine import Engine
 from typing import List, Dict, Union
+from typing import Optional, Tuple
 
 from orangepicounter.utils import MetricType
 from orangepicounter.config import Config
@@ -103,6 +105,42 @@ def set_suspicious(
 
 def get_suspicious(camera_name: str) -> bool:
     return bool(storage.get(f"{camera_name}_suspicious"))
+
+def set_shouldvisualize(
+    camera_name: str,
+    value: bool,
+):
+    storage.set(f"{camera_name}_shouldvisualize", int(value))
+
+def get_shouldvisualize(camera_name: str) -> bool:
+    return bool(storage.get(f"{camera_name}_shouldvisualize"))
+
+
+def set_debugframe(
+    camera_name: str,
+    timestamp: datetime,
+    frame: str
+):
+    storage.set(
+        f"{camera_name}_debugframe",
+        {
+            "timestamp": timestamp.isoformat(),
+            "value": frame
+        }
+    )
+
+def get_debugframe(camera_name: str) -> Optional[Tuple[cv2.Mat, str]]:
+    """
+    Returns a tuple of (frame, timestamp), or None if not found.
+    """
+    rec = storage.get(f"{camera_name}_debugframe")
+    if not rec or "value" not in rec:
+        return None
+
+    b64_str = rec["value"]
+    timestamp = rec.get("timestamp")
+
+    return timestamp, b64_str
 
 
 # Example usage

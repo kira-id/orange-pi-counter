@@ -2,7 +2,6 @@
 Description=Ceklok Main Camera
 After=network.target
 
-# Optional: Limit restarts to prevent infinite loops
 StartLimitIntervalSec=300
 StartLimitBurst=6
 
@@ -10,13 +9,21 @@ StartLimitBurst=6
 Type=simple
 User=root
 WorkingDirectory=/usr/local/cekloksmk
-ExecStart=/bin/bash -c "source /root/miniforge3/etc/profile.d/conda.sh && conda activate base && python -u -m orangepicounter.main_cam"
+
+Environment="CAM_ID=ec:75:0c:e7:83:e7"
+Environment="PYTHONUNBUFFERED=1"
+
+ExecStart=/bin/bash -lc " \
+  source /root/miniforge3/etc/profile.d/conda.sh && \
+  conda activate base && \
+  exec /bin/bash /root/orange-pi-counter/scripts/run_cam_loop.sh \"${CAM_ID}\" \
+"
+
 Restart=always
 RestartSec=10
 
 StandardOutput=journal
 StandardError=journal
-Environment="PYTHONUNBUFFERED=1"
 
 [Install]
 WantedBy=multi-user.target

@@ -37,7 +37,6 @@ class Config:
     VISUALIZE_COUNTER_POSITION = (10, 30) # (Width, Height)
 
     # Visualization
-    VISUALIZE = False
     RECTANGLE_COLORS = {
         'current': (0, 255, 0),
         'tracked': (0, 0, 255)

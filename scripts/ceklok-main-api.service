@@ -2,7 +2,7 @@
 Description=Ceklok Main API
 After=network.target
 
-# Optional: Limit restarts to prevent infinite loops
+# Prevent infinite restart loops
 StartLimitIntervalSec=300
 StartLimitBurst=6
 
@@ -10,13 +10,23 @@ StartLimitBurst=6
 Type=simple
 User=root
 WorkingDirectory=/usr/local/cekloksmk
-ExecStart=/bin/bash -c "source /root/miniforge3/etc/profile.d/conda.sh && conda activate base && uvicorn orangepicounter.main_api:app --host 0.0.0.0 --port 3124"
+
+# Declare CAM_ID once
+Environment="CAM_ID=ec:75:0c:e7:83:e7"
+Environment="PYTHONUNBUFFERED=1"
+
+# Run under a login shell so conda.sh is loaded
+ExecStart=/bin/bash -lc " \
+  source /root/miniforge3/etc/profile.d/conda.sh && \
+  conda activate base && \
+  exec python -m orangepicounter.main_api -c \"${CAM_ID}\" \
+"
+
 Restart=always
 RestartSec=10
 
 StandardOutput=journal
 StandardError=journal
-Environment="PYTHONUNBUFFERED=1"
 
 [Install]
 WantedBy=multi-user.target
