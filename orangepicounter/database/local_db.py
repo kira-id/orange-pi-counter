@@ -59,7 +59,10 @@ def get_counts(camera_id: str, metric: Union[str, MetricType], division: str,
             select(tbl.c.time, tbl.c.value)
             .where(and_(tbl.c.time >= start_time, tbl.c.time < end_time))
         )
-        return [{"time": row.time, "value": row.value} for row in result]
+        return [{
+            "time": row.time.replace(tzinfo=timezone.utc).isoformat(), 
+            "value": row.value
+        } for row in result]
 
 def get_available_divisions(camera_id: str, metric: Union[str, MetricType]) -> List[str]:
     """Get available time divisions for a specific metric"""
