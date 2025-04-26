@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+set -x
 
 #─── Function: lookup_ip_for_mac ────────────────────────────────────────────────
 # Arguments:
