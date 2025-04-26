@@ -11,6 +11,7 @@ from orangepicounter.database.local_db import (
     init_tables,
     get_counts,
     set_pause,
+    get_pause,
     get_movement,
     get_suspicious,
     set_shouldvisualize,
@@ -32,6 +33,9 @@ KEEPALIVE = Config.KEEPALIVE
 # Error:      camera/{camera_id}/{metric}/error
 # Pause cmd:  camera/{camera_id}/pause
 # Pause ack:  camera/{camera_id}/pause/ack
+# Get Pause request: camera/{camera_id}/get_pause/request
+# Get Pause response: camera/{camera_id}/get_pause/response
+# Get Pause error: camera/{camera_id}/get_pause/error
 # Movement:   camera/{camera_id}/movement
 # Suspicious: camera/{camera_id}/suspicious
 # ShouldVisualize cmd: camera/{camera_id}/visualize
@@ -86,6 +90,27 @@ def on_message(client, userdata, msg):
             client.publish(ack_topic, json.dumps({"message": f"Visualize set to {value}"}), qos=1)
         except Exception as e:
             logging.error(f"Invalid visualize payload: {e}")
+        return
+
+    # Handle get_pause request
+    if action == 'get_pause':
+        if len(topic_parts) < 4 or topic_parts[3] != 'request':
+            logging.warning(f"Unexpected get_pause topic structure: {msg.topic}")
+            return
+        try:
+            data = json.loads(msg.payload)
+            current_pause = get_pause(camera_id)
+            resp_topic = f"camera/{camera_id}/get_pause/response"
+            client.publish(resp_topic, json.dumps({
+                "paused": current_pause,
+                "correlation": data.get('correlation'),
+            }), qos=1)
+        except Exception as e:
+            err_topic = f"camera/{camera_id}/get_pause/error"
+            client.publish(err_topic, json.dumps({
+                "error": str(e),
+                "correlation": data.get('correlation', None),
+            }), qos=1)
         return
 
     # Metric request
