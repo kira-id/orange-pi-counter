@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from orangepicounter.config import Config
+from orangepicounter.helpers.image import downscale_antialiased
 
 def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_ratio):
     max_line_strength = 0.0
@@ -149,7 +150,7 @@ def process_contour(cnt, gaussian, bg_img, border_x, border_y):
 
 def process_frame(frame, bg_subtractor):
     gray    = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    resized = cv2.resize(gray, Config.FRAME_SIZE)
+    resized = downscale_antialiased(gray, Config.FRAME_SIZE)
 
     border_x = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[0])
     border_y = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[1])

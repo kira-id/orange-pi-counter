@@ -27,3 +27,24 @@ def deserialize(opencv_str: str) -> cv2.Mat:
     frame = cv2.imdecode(jpg_array, cv2.IMREAD_COLOR)
 
     return frame
+
+def downscale_antialiased(img, target_size):
+    # Original dimensions
+    h, w = img.shape[:2]
+    target_w, target_h = target_size
+    
+    # Scaling factors
+    scale_x = target_w / w
+    scale_y = target_h / h
+    
+    # Calculate sigma based on scaling factors (anti-aliasing)
+    sigma_x = 0.5 / scale_x
+    sigma_y = 0.5 / scale_y
+    
+    # Apply Gaussian blur to reduce noise and aliasing
+    blurred = cv2.GaussianBlur(img, (0, 0), sigmaX=sigma_x, sigmaY=sigma_y)
+    
+    # Resize using INTER_AREA interpolation
+    resized = cv2.resize(blurred, target_size, interpolation=cv2.INTER_AREA)
+    
+    return resized

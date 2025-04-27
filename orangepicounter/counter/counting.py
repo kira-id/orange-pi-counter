@@ -16,7 +16,7 @@ from orangepicounter.database.local_db import (
     set_movement,
     set_suspicious,
 )
-from orangepicounter.helpers.image import serialize_opencv
+from orangepicounter.helpers.image import downscale_antialiased, serialize_opencv
 from orangepicounter.utils import CountManager, MetricType
 from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
@@ -198,7 +198,8 @@ def run(cap, camera_id):
 
         # optional viz
         if get_shouldvisualize(camera_id):
-            vis = cv2.resize(frame, Config.VISUALIZE_FRAME_SIZE)
+            vis = downscale_antialiased(frame, Config.VISUALIZE_FRAME_SIZE)
+
             draw_detections(vis, current_objs)
             draw_tracks(vis, tracks)
 
