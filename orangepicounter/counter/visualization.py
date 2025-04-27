@@ -95,7 +95,7 @@ def draw_dashed_rectangle(img, pt1, pt2, color, thickness=1, dash_length=10):
         cv2.line(img, (x2, y), (x2, min(y+dash_length, y2)), color, thickness)
 
 
-def display_frame(vis, count_manager, timestamp, margin_px = 10):
+def display_frame(vis, total_entry, total_exit, timestamp, margin_px = 10):
     # vis is the full BGR frame; we no longer crop by border_size
 
     h, w = vis.shape[:2]
@@ -110,7 +110,7 @@ def display_frame(vis, count_manager, timestamp, margin_px = 10):
 
     # Draw counters at the configured pixel position
     cv2.putText(vis,
-                f"IN: {count_manager.entries}",
+                f"IN: {total_entry}",
                 (margin_px, margin_px),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.3,
@@ -118,7 +118,7 @@ def display_frame(vis, count_manager, timestamp, margin_px = 10):
                 1)
 
     cv2.putText(vis,
-                f"OUT: {count_manager.exits}",
+                f"OUT: {total_exit}",
                 (margin_px, margin_px * 2),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.3,

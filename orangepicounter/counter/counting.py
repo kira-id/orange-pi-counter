@@ -22,6 +22,9 @@ from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
 from orangepicounter.counter.visualization import draw_detections, draw_tracks, display_frame
 
+total_entry = 0
+total_exit = 0
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Run orangepicounter on a video file or stream URL"
@@ -204,7 +207,7 @@ def run(cap, camera_id):
             timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
             # 2) now continue with your display and debug-frame logic:
-            vis = display_frame(vis, count_manager, timestamp)
+            vis = display_frame(vis, total_entry, total_exit, timestamp)
             set_debugframe(camera_id, datetime.now(UTC), serialize_opencv(vis))
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
@@ -238,6 +241,7 @@ def store_counts(count_manager: CountManager, camera_id: str):
             datetime.now(UTC),
             count_manager.entries
         )
+        total_entry += count_manager.entries
         count_manager.entries = 0
 
     if count_manager.exits > 0:
@@ -248,6 +252,7 @@ def store_counts(count_manager: CountManager, camera_id: str):
             datetime.now(UTC),
             count_manager.exits
         )
+        total_exit += count_manager.exits
         count_manager.exits = 0
 
     if count_manager.moving:
