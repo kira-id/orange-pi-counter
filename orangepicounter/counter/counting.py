@@ -200,7 +200,7 @@ def run(cap, camera_id):
         if get_visualize_file(camera_id):
             if file_out is None:
                 print(f"Recording video for {camera_id}")
-                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+                fourcc = cv2.VideoWriter_fourcc(*"avc1")
                 file_out = cv2.VideoWriter(
                     Config.ROOT_DIRECTORY + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.mp4",
                     fourcc,
