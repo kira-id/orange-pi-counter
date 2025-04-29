@@ -209,7 +209,7 @@ def run(cap, camera_id):
 
                 if not file_out.isOpened():
                     raise RuntimeError(f"Failed to open video writer for {camera_id}")
-            file_out.write(vis)
+            file_out.write(frame)
         else:
             if file_out is not None:
                 print(f"Stopping video recording for {camera_id}")
