@@ -1,5 +1,4 @@
 import json
-import logging
 import time
 import argparse
 from datetime import UTC, datetime
@@ -54,7 +53,7 @@ def _get_metric_counts(
 
 
 def on_connect(client, userdata, flags, rc, properties=None):
-    logging.info(f"Connected with result code {rc}")
+    print(f"INFO: Connected with result code {rc}")
     camera_id = userdata['camera_id']
     # Subscribe with QoS=1 for reliable delivery
     client.subscribe(f"camera/{camera_id}/+/request", qos=1)
@@ -78,7 +77,7 @@ def on_message(client, userdata, msg):
             ack_topic = f"camera/{camera_id}/pause/ack"
             client.publish(ack_topic, json.dumps({"message": f"Pause set to {value}"}), qos=1)
         except Exception as e:
-            logging.error(f"Invalid pause payload: {e}")
+            print(f"ERROR: Invalid pause payload: {e}")
         return
 
     if action == 'visualize':
@@ -89,13 +88,13 @@ def on_message(client, userdata, msg):
             ack_topic = f"camera/{camera_id}/visualize/ack"
             client.publish(ack_topic, json.dumps({"message": f"Visualize set to {value}"}), qos=1)
         except Exception as e:
-            logging.error(f"Invalid visualize payload: {e}")
+            print(f"ERROR: Invalid visualize payload: {e}")
         return
 
     # Handle get_pause request
     if action == 'get_pause':
         if len(topic_parts) < 4 or topic_parts[3] != 'request':
-            logging.warning(f"Unexpected get_pause topic structure: {msg.topic}")
+            print(f"WARNING: Unexpected get_pause topic structure: {msg.topic}")
             return
         try:
             data = json.loads(msg.payload)
@@ -106,7 +105,7 @@ def on_message(client, userdata, msg):
                 "correlation": data.get('correlation'),
             }), qos=1)
         except Exception as e:
-            logging.error(f"Pause error: {e}")
+            print(f"ERROR: Pause error: {e}")
             err_topic = f"camera/{camera_id}/get_pause/error"
             client.publish(err_topic, json.dumps({
                 "error": str(e),
@@ -129,11 +128,11 @@ def on_message(client, userdata, msg):
                 "correlation": data.get('correlation'),
             }, default=str), qos=1)
         except Exception as e:
-            logging.error(f"Metric request error: {e}")
+            print(f"ERROR: Metric request error: {e}")
             err_topic = f"camera/{camera_id}/{action}/error"
             client.publish(err_topic, json.dumps({"error": str(e), "correlation": data.get('correlation'),}), qos=1)
     else:
-        logging.warning(f"Unknown action: {action}")
+        print(f"WARNING: Unknown action: {action}")
 
 
 def publish_events_loop(client, camera_id: str,
@@ -186,7 +185,7 @@ def publish_events_loop(client, camera_id: str,
                 last_viz_time = now
 
         except Exception as e:
-            logging.error(f"Error in event loop for camera {camera_id}: {e}")
+            print(f"ERROR: Error in event loop for camera {camera_id}: {e}")
 
         time.sleep(sleep_interval)
 
@@ -219,7 +218,6 @@ def main():
     viz_interval = args.viz_interval
     movement_interval = args.movement_interval
 
-    logging.basicConfig(level=logging.INFO)
     client = paho.Client(client_id=camera_id, userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)
     client.on_connect = on_connect
 
@@ -235,7 +233,7 @@ def main():
     try:
         publish_events_loop(client, camera_id, movement_interval= movement_interval, viz_interval=viz_interval)
     except KeyboardInterrupt:
-        logging.info("Shutting down...")
+        print("INFO: Shutting down...")
     finally:
         client.loop_stop()
         client.disconnect()
