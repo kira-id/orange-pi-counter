@@ -106,6 +106,7 @@ def on_message(client, userdata, msg):
                 "correlation": data.get('correlation'),
             }), qos=1)
         except Exception as e:
+            logging.error(f"Pause error: {e}")
             err_topic = f"camera/{camera_id}/get_pause/error"
             client.publish(err_topic, json.dumps({
                 "error": str(e),
@@ -128,6 +129,7 @@ def on_message(client, userdata, msg):
                 "correlation": data.get('correlation'),
             }, default=str), qos=1)
         except Exception as e:
+            logging.error(f"Metric request error: {e}")
             err_topic = f"camera/{camera_id}/{action}/error"
             client.publish(err_topic, json.dumps({"error": str(e), "correlation": data.get('correlation'),}), qos=1)
     else:
