@@ -196,7 +196,7 @@ def run(cap, camera_id):
 
             if status != 0:
                 break
-        print(camera_id)
+
         if get_visualize_file(camera_id):
             if file_out is None:
                 print(f"Recording video for {camera_id}")
@@ -204,9 +204,12 @@ def run(cap, camera_id):
                 file_out = cv2.VideoWriter(
                     Config.ROOT_DIRECTORY + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.mp4",
                     fourcc,
-                    10.0, (frame.size[1], frame.size[0]),
+                    10.0, (frame.shape[1], frame.shape[0]),
                 )
-                file_out.write(vis)
+
+                if not file_out.isOpened():
+                    raise RuntimeError(f"Failed to open video writer for {camera_id}")
+            file_out.write(vis)
         else:
             if file_out is not None:
                 print(f"Stopping video recording for {camera_id}")
