@@ -201,7 +201,7 @@ def run(cap, camera_id):
             if file_out is None:
                 fourcc = cv2.VideoWriter_fourcc(*"mp4v")
                 file_out = cv2.VideoWriter(
-                    Config.ROOT_DIRECTORYf + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.mp4",
+                    Config.ROOT_DIRECTORY + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.mp4",
                     fourcc,
                     10.0, (frame.size[1], frame.size[0]),
                 )
