@@ -145,6 +145,15 @@ def get_debugframe(camera_name: str):
 
     return timestamp, b64_str
 
+def set_visualize_file(
+    camera_name: str,
+    value: bool,
+):
+    storage.set(f"{camera_name}_visualize_file", int(value))
+
+def get_visualize_file(camera_name: str) -> bool:
+    return bool(storage.get(f"{camera_name}_visualize_file"))
+
 
 # Example usage
 if __name__ == "__main__":

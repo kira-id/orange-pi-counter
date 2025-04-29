@@ -10,6 +10,7 @@ from orangepicounter.config import Config
 from orangepicounter.database.local_db import (
     get_pause,
     get_shouldvisualize,
+    get_visualize_file,
     init_tables,
     insert_count,
     set_debugframe,
@@ -99,6 +100,8 @@ def run(cap, camera_id):
     frame_counter = 0
     time_passed = time.time()
     status = 0
+
+    file_out = None
 
     init_tables(camera_id)
 
@@ -194,6 +197,20 @@ def run(cap, camera_id):
             if status != 0:
                 break
 
+        if get_visualize_file(camera_id):
+            if file_out is None:
+                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+                file_out = cv2.VideoWriter(
+                    f"{camera_id}_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.mp4",
+                    fourcc,
+                    10.0, (frame.size[1], frame.size[0]),
+                )
+                file_out.write(vis)
+        else:
+            if file_out is not None:
+                file_out.release()
+                file_out = None
+
         # optional viz
         if get_shouldvisualize(camera_id):
             vis = downscale_antialiased(frame, Config.VISUALIZE_FRAME_SIZE)
@@ -210,6 +227,7 @@ def run(cap, camera_id):
             set_debugframe(camera_id, datetime.now(UTC), serialize_opencv(vis))
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
+                
 
     print("out of counting loop")
 
