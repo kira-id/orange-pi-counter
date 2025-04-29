@@ -202,7 +202,7 @@ def run(cap, camera_id):
                 print(f"Recording video for {camera_id}")
                 fourcc = cv2.VideoWriter_fourcc(*"XVID")
                 file_out = cv2.VideoWriter(
-                    Config.ROOT_DIRECTORY + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.mp4",
+                    Config.ROOT_DIRECTORY + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.avi",
                     fourcc,
                     10.0, (frame.shape[1], frame.shape[0]),
                 )
