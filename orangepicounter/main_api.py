@@ -164,7 +164,7 @@ def on_message(client, userdata, msg):
 
 def publish_events_loop(client, camera_id: str,
                         movement_interval: float = 1.0,
-                        viz_interval: float = 0.2):
+                        viz_interval: float = 0.1):
     """
     Loop to check movement, suspicious, and visualization flags and publish events.
     - movement and suspicious checks run every `movement_interval` seconds (default 1s)
@@ -202,13 +202,14 @@ def publish_events_loop(client, camera_id: str,
                 last_susp_time = now
 
             # check visualization
-            if get_shouldvisualize(camera_id) and (now - last_viz_time) >= viz_interval:
-                frame_rec = get_debugframe(camera_id)
-                if frame_rec:
-                    _, b64_frame = frame_rec
-                    viz_topic = f"camera/{camera_id}/visualization"
-                    payload = {"frame": b64_frame}
-                    client.publish(viz_topic, json.dumps(payload), qos=0)
+            if now - last_viz_time >= viz_interval:
+                if get_shouldvisualize(camera_id):
+                    frame_rec = get_debugframe(camera_id)
+                    if frame_rec:
+                        _, b64_frame = frame_rec
+                        viz_topic = f"camera/{camera_id}/visualization"
+                        payload = {"frame": b64_frame}
+                        client.publish(viz_topic, json.dumps(payload), qos=0)
                 last_viz_time = now
 
         except Exception as e:
@@ -227,7 +228,7 @@ def parse_args():
     parser.add_argument(
         '--viz-interval', '-v',
         type=float,
-        default=0.2,
+        default=0.1,
         help='Interval in seconds between visualization publishes'
     )
     parser.add_argument(
