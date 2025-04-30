@@ -125,7 +125,7 @@ def set_heartbeat_camera(
     storage.set(f"{camera_name}_heartbeatcamera", time.time())
 
 def get_heartbeat_camera(camera_name: str) -> float:
-    return float(storage.get(f"{camera_name}_heartbeatcamera"))
+    return float(storage.get(f"{camera_name}_heartbeatcamera") or -1.0)
 
 def set_debugframe(
     camera_name: str,
