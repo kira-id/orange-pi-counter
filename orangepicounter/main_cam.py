@@ -15,11 +15,13 @@ class CCTVStreamer:
         self.camera_ip = camera_ip
         # Use MAC address without colons as identifier
         self.camera_name = camera_mac.replace(':', '').upper()
-        self.cap = None
         self.rtsp_urls = [
             f"rtsp://samsam:samsam@{camera_ip}:{Config.RTSP_PORT}/stream2",
             f"rtsp://samsam:samsam@{camera_ip}:{Config.RTSP_PORT}/stream1",
         ]
+
+        # attributes that will be modified
+        self.cap = None
         self.current_url_index = 0
 
     def connect(self) -> bool:
@@ -54,14 +56,17 @@ class CCTVStreamer:
 
     def process_stream(self):
         """Main stream processing loop"""
-        while True:           
+        while True:
+            self.cap = None
+            self.current_url_index = 0
+
             if get_pause(self.camera_name):
                 time.sleep(1)
             else:
                 if not self.connect():
-                    print("Retrying after failure…")
-                    time.sleep(Config.RETRY_DELAY)
-                    continue
+                    print("Exiting after failure gracefully…")
+                    # time.sleep(Config.RETRY_DELAY)
+                    break
 
                 try:
                     # Call run() directly in the same process

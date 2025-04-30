@@ -57,7 +57,7 @@ class Config:
     RTSP_PORT = 554
     CONNECTION_TIMEOUT = 10  # seconds
     FRAME_TIMEOUT = 5  # seconds
-    RETRY_DELAY = 5  # seconds
+    # RETRY_DELAY = 5  # seconds
     CAP_BUFFER_SIZE = 100
 
     # Database Configuration

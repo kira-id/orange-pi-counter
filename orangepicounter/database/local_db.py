@@ -90,7 +90,7 @@ def set_pause(
     storage.set(f"{camera_name}_pause", int(value))
 
 def get_pause(camera_name: str) -> bool:
-    return bool(storage.get(f"{camera_name}_pause"))
+    return bool(storage.get(f"{camera_name}_pause") or False)
 
 def set_movement(
     camera_name: str,
