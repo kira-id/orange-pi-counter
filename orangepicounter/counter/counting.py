@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import argparse
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 import json
 from pathlib import Path
 import time
@@ -80,7 +80,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def run(cap, camera_id):
+def run(cap, camera_id, localdebug=False):
     """
     Main processing loop. Reads from `filename` (file or stream),
     does background subtraction, tracking, counting, and optional visualization.
@@ -115,7 +115,7 @@ def run(cap, camera_id):
 
         frame_counter += 1
 
-        _, current_objs, movement_ratio = process_video_frame(
+        processed_frame, current_objs, movement_ratio = process_video_frame(
             frame, bg_sub, frame_counter
         )
 
@@ -127,7 +127,7 @@ def run(cap, camera_id):
             print(f"[Frame {frame_counter}] camera moving (ratio={movement_ratio:.3f})")
             continue
 
-        # --- tracking logic (unchanged) ---
+        # --- tracking logic ---
         if tracks and current_objs:
             valid_matches = []
             track_ids = list(tracks.keys())
@@ -189,12 +189,12 @@ def run(cap, camera_id):
             (time.time() - time_passed)
             >= Config.SYNC_LOCAL_DATABASE_INTERVAL
         ):
+            time_passed = time.time()
+
             status = store_counts(count_manager=count_manager, camera_id=camera_id)
             
             # also check for pause
             status = 1 if get_pause(camera_id) else status
-
-            time_passed = time.time()
 
             if status != 0:
                 break
@@ -206,7 +206,7 @@ def run(cap, camera_id):
                 recordings_dir.mkdir(parents=True, exist_ok=True)
 
                 fourcc = cv2.VideoWriter_fourcc(*"MJPG")
-                filename = f"{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.avi"
+                filename = f"{camera_id}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}.avi"
                 file_path = recordings_dir / filename
 
                 print(f"--- Will be stored to {file_path}")
@@ -228,26 +228,34 @@ def run(cap, camera_id):
                 file_out = None
 
         # optional viz
-        if get_shouldvisualize(camera_id):
-            vis = downscale_antialiased(frame, Config.VISUALIZE_FRAME_SIZE)
-
+        if localdebug or get_shouldvisualize(camera_id):
+            # vis = downscale_antialiased(frame, Config.VISUALIZE_FRAME_SIZE)
+            vis = cv2.cvtColor(processed_frame, cv2.COLOR_GRAY2BGR)
+            
             draw_detections(vis, current_objs)
             draw_tracks(vis, tracks)
 
             # 1) after drawing your detections and tracks, but before display_frame:
-            # get current UTC time as string
-            timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+            # get current timezone.utc time as string
+            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S utc")
 
             # 2) now continue with your display and debug-frame logic:
             vis = display_frame(vis, count_manager.total_entries, count_manager.total_exits, timestamp)
-            set_debugframe(camera_id, datetime.now(UTC), serialize_opencv(vis))
+            set_debugframe(camera_id, datetime.now(timezone.utc), serialize_opencv(vis))
+
+            if localdebug:
+                cv2.imshow("vis", vis)
+                key = cv2.waitKey(0) & 0xFF
+                if key == ord('q'):
+                    break
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
-                
-
-    print("out of counting loop")
 
     store_counts(count_manager=count_manager, camera_id=camera_id)
+
+    print("out of counting loop. total counts:")
+    print(f"- entries: {count_manager.entries}, total: {count_manager.total_entries}")
+    print(f"- exits: {count_manager.exits}, total: {count_manager.total_exits}")
 
     return status
 
@@ -262,6 +270,8 @@ def run(cap, camera_id):
 
 """
 Status has to be 0, otherwise it is moving or suspicious
+
+The situation in which it happens is when the camera is moving
 """
 def store_counts(count_manager: CountManager, camera_id: str):
     status = 0
@@ -271,20 +281,20 @@ def store_counts(count_manager: CountManager, camera_id: str):
             camera_id,
             MetricType.ENTRY,
             "second",
-            datetime.now(UTC),
+            datetime.now(timezone.utc),
             count_manager.entries
         )
-        count_manager.reset_entries()
+        count_manager.entries = 0
 
     if count_manager.exits > 0:
         insert_count(
             camera_id,
             MetricType.EXIT,
             "second",
-            datetime.now(UTC),
+            datetime.now(timezone.utc),
             count_manager.exits
         )
-        count_manager.reset_exits()
+        count_manager.exits = 0
 
     if count_manager.moving:
         # insert_count(
@@ -308,9 +318,6 @@ def store_counts(count_manager: CountManager, camera_id: str):
         # )
         set_suspicious(camera_id, True)
         count_manager.suspicious = False
-        status = 1
-
-    count_manager.reset_flags()
 
     return status
 
@@ -325,6 +332,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id)
+    run(cap, args.camera_id, localdebug=False)
     cap.release()
     cv2.destroyAllWindows()

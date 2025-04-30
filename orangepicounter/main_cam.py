@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 import cv2
 import time
 import logging
@@ -26,7 +26,7 @@ class CCTVStreamer:
         """Try connecting with different RTSP URLs"""
         while self.current_url_index < len(self.rtsp_urls):
             url = self.rtsp_urls[self.current_url_index]
-            print(f"{datetime.now(UTC).isoformat()} - Trying: {url}")
+            print(f"{datetime.now(timezone.utc).isoformat()} - Trying: {url}")
             try:
                 self.cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
                 self.cap.set(cv2.CAP_PROP_BUFFERSIZE, Config.CAP_BUFFER_SIZE)
@@ -37,7 +37,7 @@ class CCTVStreamer:
                 except Exception:
                     pass
                 if self.cap.isOpened():
-                    print(f"{datetime.now(UTC).isoformat()} - Connected: {url}")
+                    print(f"{datetime.now(timezone.utc).isoformat()} - Connected: {url}")
                     return True
             except Exception:
                 pass

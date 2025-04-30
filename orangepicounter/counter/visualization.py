@@ -101,11 +101,9 @@ def display_frame(vis, total_entry, total_exit, timestamp, margin_px = 10):
     h, w = vis.shape[:2]
 
     # Compute pixel y‐positions for the top and bottom ratio lines
-    y_top    = int(Config.BORDER_PROXIMITY_TOP_RATIO    * h)
     y_bottom = int((1 - Config.BORDER_PROXIMITY_BOTTOM_RATIO) * h)
 
     # Draw the lines across the full width
-    cv2.line(vis, (0, y_top),    (w, y_top),    (255, 255, 255), 1)
     cv2.line(vis, (0, y_bottom), (w, y_bottom), (255, 255, 255), 1)
 
     # Draw counters at the configured pixel position

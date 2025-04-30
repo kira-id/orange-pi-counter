@@ -1,7 +1,7 @@
 import json
 import time
 import argparse
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from typing import Dict, List
 import paho.mqtt.client as paho
 
@@ -158,7 +158,7 @@ def publish_events_loop(client, camera_id: str,
                     topic = f"camera/{camera_id}/movement"
                     client.publish(
                         topic,
-                        json.dumps({"timestamp": datetime.now(UTC).isoformat()}),
+                        json.dumps({"timestamp": datetime.now(timezone.utc).isoformat()}),
                         qos=0
                     )
                 last_move_time = now
@@ -169,7 +169,7 @@ def publish_events_loop(client, camera_id: str,
                     topic = f"camera/{camera_id}/suspicious"
                     client.publish(
                         topic,
-                        json.dumps({"timestamp": datetime.now(UTC).isoformat()}),
+                        json.dumps({"timestamp": datetime.now(timezone.utc).isoformat()}),
                         qos=0
                     )
                 last_susp_time = now

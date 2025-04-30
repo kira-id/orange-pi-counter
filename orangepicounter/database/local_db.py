@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timezone
+from datetime import timezone, datetime, timezone
 import base64
 from sqlalchemy import (
     create_engine, MetaData, Table,
@@ -29,7 +29,7 @@ def _table_for(camera_id: str, metric: str, division: str):
         extend_existing=True
     )
 
-# Insert functions, remember time is in UTC!
+# Insert functions, remember time is in utc!
 def insert_count(camera_id: str, metric: Union[str, MetricType], division: str, time: datetime, value: int):
     """Insert count data for a specific metric and time division"""
     # Handle both string and MetricType input

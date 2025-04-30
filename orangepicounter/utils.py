@@ -18,11 +18,11 @@ class MetricType(Enum):
     
 class CountManager:
     def __init__(self):
-        self._entries = 0
-        self._exits = 0
+        self.entries = 0
+        self.exits = 0
 
-        self._total_entries = 0
-        self._total_exits = 0
+        self.total_entries = 0
+        self.total_exits = 0
 
         self.counted_tracks = set()
 
@@ -32,38 +32,6 @@ class CountManager:
 
         self.last_suspicious_time = datetime.now()  # Unix timestamp
         self.last_camera_movement_time = datetime.now()  # Unix timestamp
-
-    @property
-    def entries(self):
-        return self._entries
-    
-    @entries.setter
-    def entries(self, value):
-        self._entries = value
-        self._total_entries += value
-
-    @property
-    def exits(self):
-        return self._exits
-    
-    @exits.setter
-    def exits(self, value):
-        self._exits = value
-        self._total_exits += value
-    
-    @property
-    def total_entries(self):
-        return self._total_entries
-
-    @property
-    def total_exits(self):
-        return self._total_exits
-
-    def reset_entries(self):
-        self._entries = 0
-
-    def reset_exits(self):
-        self._exits = 0
 
     def mark_suspicious(self):
         self.suspicious = True

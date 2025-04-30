@@ -38,13 +38,13 @@ def downscale_antialiased(img, target_size):
     scale_y = target_h / h
     
     # Calculate sigma based on scaling factors (anti-aliasing)
-    sigma_x = 0.5 / scale_x
-    sigma_y = 0.5 / scale_y
+    # sigma_x = 0.5 / scale_x
+    # sigma_y = 0.5 / scale_y
     
     # Apply Gaussian blur to reduce noise and aliasing
-    blurred = cv2.GaussianBlur(img, (0, 0), sigmaX=sigma_x, sigmaY=sigma_y)
+    # blurred = cv2.GaussianBlur(img, (0, 0), sigmaX=sigma_x, sigmaY=sigma_y)
     
     # Resize using INTER_AREA interpolation
-    resized = cv2.resize(blurred, target_size, interpolation=cv2.INTER_AREA)
+    resized = cv2.resize(img, target_size, interpolation=cv2.INTER_AREA)
     
     return resized

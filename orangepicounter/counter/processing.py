@@ -108,9 +108,9 @@ def process_contour(cnt, gaussian, bg_img, border_x, border_y):
     if x0 + w <= 0 or y0 + h <= 0 or x0 >= full_w or y0 >= full_h:
         return None
 
-    # Width/height ratio checks
-    if (w / full_w) > Config.MAX_CONTOUR_WIDTH_RATIO or (h / full_h) > Config.MAX_CONTOUR_HEIGHT_RATIO:
-        return None
+    # Width/height ratio checks, both width and height has to be more than the ratio
+    # if (w / full_w) > Config.MAX_CONTOUR_WIDTH_RATIO and (h / full_h) > Config.MAX_CONTOUR_HEIGHT_RATIO:
+    #     return None
 
     # Extract patches with guaranteed matching dimensions
     movement_patch = gaussian[y:y+h, x:x+w].astype(np.float32)
@@ -155,6 +155,13 @@ def process_frame(frame, bg_subtractor):
     border_x = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[0])
     border_y = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[1])
 
+    # denoised = cv2.fastNlMeansDenoising(
+    #     resized,
+    #     h=7,
+    #     templateWindowSize=5,
+    #     searchWindowSize=15
+    # )
+
     extended = cv2.copyMakeBorder(
         resized,
         border_y, border_y, border_x, border_x,
@@ -162,16 +169,22 @@ def process_frame(frame, bg_subtractor):
     )
 
     median   = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    gaussian = cv2.GaussianBlur(
-        median,
-        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-        Config.GAUSSIAN_BLUR_STD
+    # gaussian = cv2.GaussianBlur(
+    #     median,
+    #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+    #     Config.GAUSSIAN_BLUR_STD
+    # )
+    blurred = cv2.bilateralFilter(
+        src=median,
+        d=5,                   # Reduced pixel neighborhood (original: 9)
+        sigmaColor=50,         # Lower color sigma for small images
+        sigmaSpace=50           # Matches spatial sigma
     )
 
-    fg_mask = bg_subtractor.apply(gaussian)
+    fg_mask = bg_subtractor.apply(blurred)
     bg_img = bg_subtractor.getBackgroundImage()
     if bg_img is None:
-        bg_img = np.zeros_like(gaussian)
+        bg_img = np.zeros_like(blurred)
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
@@ -187,7 +200,7 @@ def process_frame(frame, bg_subtractor):
     objects = []
     with ThreadPoolExecutor(max_workers=4) as exe:
         futures = [
-            exe.submit(process_contour, cnt, gaussian, bg_img, border_x, border_y)
+            exe.submit(process_contour, cnt, blurred, bg_img, border_x, border_y)
             for cnt in contours
         ]
         for f in futures:
@@ -198,7 +211,7 @@ def process_frame(frame, bg_subtractor):
     # the result given by process_contour is no more border_size
     birds = [bird for bird in objects if bird is not None]
 
-    return median, birds, movement_ratio
+    return blurred[border_y: -border_y, border_x: -border_x], birds, movement_ratio
 
 
 def process_video_frame(frame, bg_subtractor, frame_counter):

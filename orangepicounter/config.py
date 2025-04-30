@@ -6,12 +6,12 @@ class Config:
     INITIAL_SKIP_FRAMES = 10
 
     # Background subtraction parameters
-    BACKGROUND_HISTORY = 600
-    BACKGROUND_VAR_THRESHOLD = 80
+    BACKGROUND_HISTORY = 120
+    BACKGROUND_VAR_THRESHOLD = 16
     BACKGROUND_DETECT_SHADOWS = False
 
     # Image processing parameters
-    GAUSSIAN_BLUR_KERNEL_SIZE = 5
+    GAUSSIAN_BLUR_KERNEL_SIZE = 3
     GAUSSIAN_BLUR_STD = 5
     DILATION_ITERATIONS = 1
     FRAME_EXTENSION_RATIO = 1.0/6.0
@@ -22,18 +22,19 @@ class Config:
 
     # Object detection thresholds (area ratios)
     MIN_CONTOUR_AREA_RATIO = 0.005
-    MAX_CONTOUR_WIDTH_RATIO = 0.8
-    MAX_CONTOUR_HEIGHT_RATIO = 0.8
+    # MAX_CONTOUR_WIDTH_RATIO = 0.9
+    # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
     MAX_TRACK_COST = 4.0
     MAX_COUNTDOWN = 1
-    MIN_TRACK_LENGTH = 3
+    MIN_TRACK_LENGTH = 2
 
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
-    BORDER_PROXIMITY_TOP_RATIO = 0.3      # Height-based
-    DIRECTION_THRESHOLD_RATIO = 0.1       # Height-based
+    DIRECTION_THRESHOLD_RATIO = 0.2       # the distance difference to allow counting
+    # Counting - Tolerances
+    EXTREME_TOL = 0.03
 
     # Visualization
     RECTANGLE_COLORS = {
@@ -47,12 +48,8 @@ class Config:
 
     # Human detection
     SUSPICIOUS_SPEED_THRESHOLD_RATIO = 0.01
-    SUSPICIOUS_SPEED_EVAL_FRAMES = 30
-
-    # Tolerances
-    EXTREME_TOL = 0.03
-    SIZE_TOL = 0.3
-
+    SUSPICIOUS_SPEED_EVAL_FRAMES = 8 * 15  # 8 seconds * 15 fps
+    
     # Main loop
     RTSP_PORT = 554
     CONNECTION_TIMEOUT = 10  # seconds
