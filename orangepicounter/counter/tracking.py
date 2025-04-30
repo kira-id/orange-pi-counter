@@ -73,7 +73,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
 
     # use the new ratio‐based thresholds directly
     bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
-    dir_thresh= Config.DIRECTION_THRESHOLD_RATIO
+    dir_thresh = Config.DIRECTION_THRESHOLD_RATIO
 
     diag_px = (Config.FRAME_SIZE[0]**2 + Config.FRAME_SIZE[1]**2)**0.5
 
