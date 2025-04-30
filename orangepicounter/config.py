@@ -35,6 +35,7 @@ class Config:
     DIRECTION_THRESHOLD_RATIO = 0.2       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.03
+    SYNC_LOCAL_DATABASE_INTERVAL = 0.25  # seconds
 
     # Visualization
     RECTANGLE_COLORS = {
@@ -62,7 +63,6 @@ class Config:
     FIREBASE_PROJECT_ID = "matawalet"
     SYNC_INTERVAL = 60  # seconds
     TIME_UNITS = ["second", "minute", "hour", "day", "month"]
-    SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
 
     MOVING_DELAY = 5  # seconds
 
