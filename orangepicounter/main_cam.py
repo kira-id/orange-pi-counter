@@ -54,9 +54,7 @@ class CCTVStreamer:
 
     def process_stream(self):
         """Main stream processing loop"""
-        while True:
-            set_heartbeat_camera(self.camera_name, True)
-            
+        while True:           
             if get_pause(self.camera_name):
                 time.sleep(1)
             else:

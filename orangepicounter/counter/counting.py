@@ -201,7 +201,7 @@ def run(cap, camera_id, localdebug=False):
             status = 1 if paused else status
 
             if status == 0:
-                set_heartbeat_camera(camera_id, True)
+                set_heartbeat_camera(camera_id)
             else:
                 break
 

@@ -35,7 +35,9 @@ class Config:
     DIRECTION_THRESHOLD_RATIO = 0.2       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.03
-    SYNC_LOCAL_DATABASE_INTERVAL = 0.25  # seconds
+    SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
+
+    MAX_HEARTBEAT_DELAY = 2.0  # seconds
 
     # Visualization
     RECTANGLE_COLORS = {

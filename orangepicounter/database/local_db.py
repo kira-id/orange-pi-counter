@@ -1,5 +1,6 @@
 from datetime import timezone, datetime, timezone
 import base64
+import time
 from sqlalchemy import (
     create_engine, MetaData, Table,
     Column, Integer, DateTime, select, and_
@@ -119,13 +120,12 @@ def get_shouldvisualize(camera_name: str) -> bool:
     return bool(storage.get(f"{camera_name}_shouldvisualize"))
 
 def set_heartbeat_camera(
-    camera_name: str,
-    value: bool,
+    camera_name: str
 ):
-    storage.set(f"{camera_name}_heartbeatcamera", int(value))
+    storage.set(f"{camera_name}_heartbeatcamera", time.time())
 
-def get_heartbeat_camera(camera_name: str) -> bool:
-    return bool(storage.get(f"{camera_name}_heartbeatcamera"))
+def get_heartbeat_camera(camera_name: str) -> float:
+    return float(storage.get(f"{camera_name}_heartbeatcamera"))
 
 def set_debugframe(
     camera_name: str,

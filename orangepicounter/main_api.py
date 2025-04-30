@@ -124,10 +124,8 @@ def on_message(client, userdata, msg):
             print(f"WARNING: Unexpected get_cameraalive topic structure: {msg.topic}")
             return
         try:
-            set_heartbeat_camera(camera_id, False)  # reset to False for check
-            time.sleep(Config.SYNC_LOCAL_DATABASE_INTERVAL * 1.1)
             data = json.loads(msg.payload)
-            current_heartbeat = get_heartbeat_camera(camera_id)
+            current_heartbeat = (time.time() - get_heartbeat_camera(camera_id)) <= Config.MAX_HEARTBEAT_DELAY
             resp_topic = f"camera/{camera_id}/get_cameraalive/response"
             client.publish(resp_topic, json.dumps({
                 "cameraalive": current_heartbeat,
