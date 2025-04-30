@@ -109,9 +109,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
         # extremes in normalized y
         min_obj = min(history, key=lambda o: o["center"][1])
         max_obj = max(history, key=lambda o: o["center"][1])
-        delta_pos = np.hypot(
-            max_obj["center"][0] - min_obj["center"][0],
-            max_obj["center"][1] - min_obj["center"][1])
+        delta_y = max_obj["center"][1] - min_obj["center"][1]
 
         last = history[-1]
 
@@ -131,7 +129,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
         if is_down:
             if (bottom_norm - curr_bottom <= bp_bottom and
                 bottom_norm - min_bottom > bp_bottom and
-                delta_pos > dir_thresh):
+                delta_y > dir_thresh):
                 count_manager.exits += 1
                 count_manager.total_exits += 1
                 count_manager.counted_tracks.add(tid)
@@ -142,7 +140,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
         elif is_up:
             if (bottom_norm - curr_bottom > bp_bottom and
                 bottom_norm - max_bottom <= bp_bottom and
-                delta_pos > dir_thresh):
+                delta_y > dir_thresh):
                 count_manager.entries += 1
                 count_manager.total_entries += 1
                 count_manager.counted_tracks.add(tid)
