@@ -39,7 +39,7 @@ class CCTVStreamer:
                 if self.cap.isOpened():
                     print(f"{datetime.now(timezone.utc).isoformat()} - Connected: {url}")
                     return True
-            except Exception err:
+            except Exception as err:
                 print("connect to videocapture issue: ", err)
             self.current_url_index += 1
         return False
