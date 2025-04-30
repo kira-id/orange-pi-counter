@@ -2,9 +2,6 @@
 Description=Ceklok Main Camera
 After=network.target
 
-StartLimitIntervalSec=300
-StartLimitBurst=6
-
 [Service]
 Type=simple
 User=root
@@ -20,7 +17,7 @@ ExecStart=/bin/bash -lc " \
 "
 
 Restart=always
-RestartSec=10
+RestartSec=30
 
 StandardOutput=journal
 StandardError=journal

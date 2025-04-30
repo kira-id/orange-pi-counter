@@ -3,7 +3,7 @@ set -x  # Keep tracing for debugging, remove if not needed
 
 #─── Configuration ──────────────────────────────────────────────────────────────
 CACHE_TTL=300  # 5 minutes in seconds
-CACHE_FILE="${HOME}/.mac_ip_cache_${USER}.txt"
+CACHE_FILE="/usr/local/cekloksmk/.mac_ip_cache_${USER}.txt"
 TARGET_MAC="$1"
 CLEAN_MAC="${TARGET_MAC//:/}"
 
@@ -53,7 +53,7 @@ lookup_ip_for_mac() {
 
     # ARP scanning with retries
     local found_ip
-    for _ in {1..2}; do
+    for _ in {1..3}; do
       # Limited parallel pings
       seq 1 254 | xargs -P 30 -I {} bash -c \
         "ping -c1 -W1 ${subnet_base}.{} >/dev/null 2>&1 || true"
@@ -64,7 +64,7 @@ lookup_ip_for_mac() {
                  awk '$NF == "REACHABLE" {print $1; exit}')
       
       [[ -n "$found_ip" ]] && break
-      sleep 1
+      sleep 2
     done
 
     [[ -n "$found_ip" ]] && echo "$found_ip"

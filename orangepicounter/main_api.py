@@ -55,10 +55,10 @@ def _get_metric_counts(
 def on_connect(client, userdata, flags, rc, properties=None):
     print(f"INFO: Connected with result code {rc}")
     camera_id = userdata['camera_id']
-    # Subscribe with QoS=1 for reliable delivery
-    client.subscribe(f"camera/{camera_id}/+/request", qos=1)
-    client.subscribe(f"camera/{camera_id}/pause", qos=1)
-    client.subscribe(f"camera/{camera_id}/visualize", qos=1)
+    # Subscribe with qos=0 for reliable delivery
+    client.subscribe(f"camera/{camera_id}/+/request", qos=0)
+    client.subscribe(f"camera/{camera_id}/pause", qos=0)
+    client.subscribe(f"camera/{camera_id}/visualize", qos=0)
 
 
 def on_message(client, userdata, msg):
@@ -75,7 +75,7 @@ def on_message(client, userdata, msg):
             value = bool(payload.get('value', False))
             set_pause(camera_id, value)
             ack_topic = f"camera/{camera_id}/pause/ack"
-            client.publish(ack_topic, json.dumps({"message": f"Pause set to {value}"}), qos=1)
+            client.publish(ack_topic, json.dumps({"message": f"Pause set to {value}"}), qos=0)
         except Exception as e:
             print(f"ERROR: Invalid pause payload: {e}")
         return
@@ -86,7 +86,7 @@ def on_message(client, userdata, msg):
             value = bool(payload.get('value', False))
             set_shouldvisualize(camera_id, value)
             ack_topic = f"camera/{camera_id}/visualize/ack"
-            client.publish(ack_topic, json.dumps({"message": f"Visualize set to {value}"}), qos=1)
+            client.publish(ack_topic, json.dumps({"message": f"Visualize set to {value}"}), qos=0)
         except Exception as e:
             print(f"ERROR: Invalid visualize payload: {e}")
         return
@@ -103,14 +103,14 @@ def on_message(client, userdata, msg):
             client.publish(resp_topic, json.dumps({
                 "paused": current_pause,
                 "correlation": data.get('correlation'),
-            }), qos=1)
+            }), qos=0)
         except Exception as e:
             print(f"ERROR: Pause error: {e}")
             err_topic = f"camera/{camera_id}/get_pause/error"
             client.publish(err_topic, json.dumps({
                 "error": str(e),
                 "correlation": data.get('correlation', None),
-            }), qos=1)
+            }), qos=0)
         return
 
     # Metric request
@@ -126,11 +126,11 @@ def on_message(client, userdata, msg):
             client.publish(resp_topic, json.dumps({
                 "data": counts,
                 "correlation": data.get('correlation'),
-            }, default=str), qos=1)
+            }, default=str), qos=0)
         except Exception as e:
             print(f"ERROR: Metric request error: {e}")
             err_topic = f"camera/{camera_id}/{action}/error"
-            client.publish(err_topic, json.dumps({"error": str(e), "correlation": data.get('correlation'),}), qos=1)
+            client.publish(err_topic, json.dumps({"error": str(e), "correlation": data.get('correlation'),}), qos=0)
     else:
         print(f"WARNING: Unknown action: {action}")
 
@@ -159,7 +159,7 @@ def publish_events_loop(client, camera_id: str,
                     client.publish(
                         topic,
                         json.dumps({"timestamp": datetime.now(UTC).isoformat()}),
-                        qos=1
+                        qos=0
                     )
                 last_move_time = now
 
@@ -170,7 +170,7 @@ def publish_events_loop(client, camera_id: str,
                     client.publish(
                         topic,
                         json.dumps({"timestamp": datetime.now(UTC).isoformat()}),
-                        qos=1
+                        qos=0
                     )
                 last_susp_time = now
 
@@ -181,7 +181,7 @@ def publish_events_loop(client, camera_id: str,
                     _, b64_frame = frame_rec
                     viz_topic = f"camera/{camera_id}/visualization"
                     payload = {"frame": b64_frame}
-                    client.publish(viz_topic, json.dumps(payload), qos=1)
+                    client.publish(viz_topic, json.dumps(payload), qos=0)
                 last_viz_time = now
 
         except Exception as e:
