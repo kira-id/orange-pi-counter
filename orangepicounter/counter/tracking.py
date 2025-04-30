@@ -52,7 +52,7 @@ def calculate_object_matching_cost(track_history, detection):
     else:
         norm_size = h_norm + epsilon
     cost_pos = pos_diff / norm_size
-
+    # print(cost_pos + ang_diff * 2)
     return cost_pos + ang_diff * 2
 
 

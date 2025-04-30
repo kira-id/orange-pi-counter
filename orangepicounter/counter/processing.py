@@ -190,9 +190,9 @@ def process_frame(frame, bg_subtractor):
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
     movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
 
-    dilated  = cv2.dilate(fg_mask, None, iterations=Config.DILATION_ITERATIONS)
+    # dilated  = cv2.dilate(fg_mask, None, iterations=Config.DILATION_ITERATIONS)
     contours, _ = cv2.findContours(
-        dilated,
+        fg_mask,
         cv2.RETR_EXTERNAL,
         cv2.CHAIN_APPROX_SIMPLE
     )

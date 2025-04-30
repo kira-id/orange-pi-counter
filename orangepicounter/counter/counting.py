@@ -179,11 +179,12 @@ def run(cap, camera_id, localdebug=False):
                     del tracks[tid]
                     del countdowns[tid]
 
-        # counting & cleanup
-        tracks_to_remove = update_counts(tracks, count_manager)
-        for tid in tracks_to_remove:
-            tracks.pop(tid, None)
-            countdowns.pop(tid, None)
+        # counting & no cleanup
+        update_counts(tracks, count_manager)
+        # tracks_to_remove = update_counts(tracks, count_manager)
+        # for tid in tracks_to_remove:
+        #     tracks.pop(tid, None)
+        #     countdowns.pop(tid, None)
 
         # store to database
         if (
@@ -338,6 +339,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id, localdebug=False)
+    run(cap, args.camera_id, localdebug=True)
     cap.release()
     cv2.destroyAllWindows()
