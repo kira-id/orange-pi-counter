@@ -6,7 +6,7 @@ import argparse
 
 from orangepicounter.config import Config
 from orangepicounter.counter.counting import run
-from orangepicounter.database.local_db import get_pause
+from orangepicounter.database.local_db import get_pause, set_heartbeat_camera
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,8 @@ class CCTVStreamer:
     def process_stream(self):
         """Main stream processing loop"""
         while True:
+            set_heartbeat_camera(self.camera_name, True)
+            
             if get_pause(self.camera_name):
                 time.sleep(1)
             else:

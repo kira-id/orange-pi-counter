@@ -7,8 +7,10 @@ import paho.mqtt.client as paho
 
 from orangepicounter.utils import MetricType
 from orangepicounter.database.local_db import (
+    get_heartbeat_camera,
     init_tables,
     get_counts,
+    set_heartbeat_camera,
     set_pause,
     get_pause,
     get_movement,
@@ -35,6 +37,9 @@ KEEPALIVE = Config.KEEPALIVE
 # Get Pause request: camera/{camera_id}/get_pause/request
 # Get Pause response: camera/{camera_id}/get_pause/response
 # Get Pause error: camera/{camera_id}/get_pause/error
+# Get Cameraalive request: camera/{camera_id}/get_camera_alive/request
+# Get Cameraalive response: camera/{camera_id}/get_camera_alive/response
+# Get Cameraalive error: camera/{camera_id}/get_camera_alive/error
 # Movement:   camera/{camera_id}/movement
 # Suspicious: camera/{camera_id}/suspicious
 # ShouldVisualize cmd: camera/{camera_id}/visualize
@@ -107,6 +112,30 @@ def on_message(client, userdata, msg):
         except Exception as e:
             print(f"ERROR: Pause error: {e}")
             err_topic = f"camera/{camera_id}/get_pause/error"
+            client.publish(err_topic, json.dumps({
+                "error": str(e),
+                "correlation": data.get('correlation', None),
+            }), qos=0)
+        return
+
+    # Handle get_cameraalive request
+    if action == 'get_cameraalive':
+        if len(topic_parts) < 4 or topic_parts[3] != 'request':
+            print(f"WARNING: Unexpected get_cameraalive topic structure: {msg.topic}")
+            return
+        try:
+            set_heartbeat_camera(camera_id, False)  # reset to False for check
+            time.sleep(Config.SYNC_LOCAL_DATABASE_INTERVAL * 1.2)
+            data = json.loads(msg.payload)
+            current_heartbeat = get_heartbeat_camera(camera_id)
+            resp_topic = f"camera/{camera_id}/get_cameraalive/response"
+            client.publish(resp_topic, json.dumps({
+                "cameraalive": current_heartbeat,
+                "correlation": data.get('correlation'),
+            }), qos=0)
+        except Exception as e:
+            print(f"ERROR: Pause error: {e}")
+            err_topic = f"camera/{camera_id}/get_cameraalive/error"
             client.publish(err_topic, json.dumps({
                 "error": str(e),
                 "correlation": data.get('correlation', None),

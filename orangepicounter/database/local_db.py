@@ -118,6 +118,14 @@ def set_shouldvisualize(
 def get_shouldvisualize(camera_name: str) -> bool:
     return bool(storage.get(f"{camera_name}_shouldvisualize"))
 
+def set_heartbeat_camera(
+    camera_name: str,
+    value: bool,
+):
+    storage.set(f"{camera_name}_heartbeatcamera", int(value))
+
+def get_heartbeat_camera(camera_name: str) -> bool:
+    return bool(storage.get(f"{camera_name}_heartbeatcamera"))
 
 def set_debugframe(
     camera_name: str,

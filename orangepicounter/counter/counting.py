@@ -16,6 +16,7 @@ from orangepicounter.database.local_db import (
     init_tables,
     insert_count,
     set_debugframe,
+    set_heartbeat_camera,
     set_movement,
     set_suspicious,
 )
@@ -195,6 +196,9 @@ def run(cap, camera_id, localdebug=False):
             
             # also check for pause
             status = 1 if get_pause(camera_id) else status
+
+            # set heartbeat
+            set_heartbeat_camera(camera_id, True)
 
             if status != 0:
                 break
