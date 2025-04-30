@@ -132,7 +132,7 @@ def on_message(client, userdata, msg):
                 "correlation": data.get('correlation'),
             }), qos=0)
         except Exception as e:
-            print(f"ERROR: Pause error: {e}")
+            print(f"ERROR: cameraalive error: {e}")
             err_topic = f"camera/{camera_id}/get_cameraalive/error"
             client.publish(err_topic, json.dumps({
                 "error": str(e),
@@ -168,7 +168,7 @@ def publish_events_loop(client, camera_id: str,
     """
     Loop to check movement, suspicious, and visualization flags and publish events.
     - movement and suspicious checks run every `movement_interval` seconds (default 1s)
-    - visualization runs every `viz_interval` seconds (default 0.2s)
+    - visualization runs every `viz_interval` seconds (default 0.1s)
     """
     last_move_time = time.time()
     last_susp_time = time.time()

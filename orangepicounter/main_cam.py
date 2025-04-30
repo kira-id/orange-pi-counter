@@ -34,13 +34,13 @@ class CCTVStreamer:
                 self.cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, Config.FRAME_TIMEOUT * 1000)
                 try:
                     self.cap.set(cv2.CAP_PROP_HW_ACCELERATION, cv2.VIDEO_ACCELERATION_ANY)
-                except Exception:
-                    pass
+                except Exception as err:
+                    print("connect to videocapture - set HW_Acceleration issue: ", err)
                 if self.cap.isOpened():
                     print(f"{datetime.now(timezone.utc).isoformat()} - Connected: {url}")
                     return True
-            except Exception:
-                pass
+            except Exception err:
+                print("connect to videocapture issue: ", err)
             self.current_url_index += 1
         return False
 
@@ -80,6 +80,7 @@ class CCTVStreamer:
                 if self.cap:
                     self.cap.release()
                     cv2.destroyAllWindows()
+                    self.cap = None
 
 
 def start_streamer(camera_ip, camera_mac):
