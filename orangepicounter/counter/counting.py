@@ -179,12 +179,12 @@ def run(cap, camera_id, localdebug=False):
                     del tracks[tid]
                     del countdowns[tid]
 
-        # counting & no cleanup
-        update_counts(tracks, count_manager)
-        # tracks_to_remove = update_counts(tracks, count_manager)
-        # for tid in tracks_to_remove:
-        #     tracks.pop(tid, None)
-        #     countdowns.pop(tid, None)
+        # counting & cleanup
+        # update_counts(tracks, count_manager)
+        tracks_to_remove = update_counts(tracks, count_manager)
+        for tid in tracks_to_remove:
+            tracks.pop(tid, None)
+            countdowns.pop(tid, None)
 
         # store to database
         if (

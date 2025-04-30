@@ -61,6 +61,9 @@ def size_metric(obj):
     return (w + h) / 2.0
 
 
+"""
+Only remove tracks that exit
+"""
 def update_counts(tracks: dict, count_manager: CountManager):
     """
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
@@ -144,7 +147,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
                 count_manager.entries += 1
                 count_manager.total_entries += 1
                 count_manager.counted_tracks.add(tid)
-                tracks_to_remove.append(tid)
+                # tracks_to_remove.append(tid)
                 continue
 
     return tracks_to_remove
