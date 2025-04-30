@@ -2,9 +2,9 @@
 set -x  # Keep tracing for debugging, remove if not needed
 
 #─── Configuration ──────────────────────────────────────────────────────────────
-CACHE_TTL=300  # 5 minutes in seconds
 CACHE_FILE="/usr/local/cekloksmk/.mac_ip_cache_${USER}.txt"
 TARGET_MAC="$1"
+TARGET_MAC="${TARGET_MAC^^}"
 CLEAN_MAC="${TARGET_MAC//:/}"
 
 #─── Cache Management ──────────────────────────────────────────────────────────
@@ -19,7 +19,6 @@ read_cache() {
     flock -s 3
     IFS=, read -r cached_mac cached_ip timestamp < "$CACHE_FILE"
     [[ "$cached_mac" == "$CLEAN_MAC" ]] || return 2
-    (( now - timestamp < CACHE_TTL )) || return 3
     echo "$cached_ip"
   } 3<"$CACHE_FILE"
 }
@@ -101,6 +100,5 @@ if [[ -n "$FOUND_IP" ]]; then
   exit 0
 else
   echo "❌ MAC address $TARGET_MAC not found, cache invalid"
-  rm -f "$CACHE_FILE" 2>/dev/null
   exit 1
 fi

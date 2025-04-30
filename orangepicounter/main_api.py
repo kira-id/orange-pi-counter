@@ -214,7 +214,7 @@ def parse_args():
 
 def main():
     args = parse_args()
-    camera_id = args.camera_id.replace(':', '')  # clean the id
+    camera_id = args.camera_id.replace(':', '').upper()  # clean the id
     viz_interval = args.viz_interval
     movement_interval = args.movement_interval
 

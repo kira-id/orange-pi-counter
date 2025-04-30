@@ -14,7 +14,7 @@ class CCTVStreamer:
     def __init__(self, camera_ip, camera_mac):
         self.camera_ip = camera_ip
         # Use MAC address without colons as identifier
-        self.camera_name = camera_mac.replace(':', '')
+        self.camera_name = camera_mac.replace(':', '').upper()
         self.cap = None
         self.rtsp_urls = [
             f"rtsp://samsam:samsam@{camera_ip}:{Config.RTSP_PORT}/stream2",
