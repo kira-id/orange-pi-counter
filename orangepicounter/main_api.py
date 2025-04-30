@@ -125,7 +125,7 @@ def on_message(client, userdata, msg):
             return
         try:
             set_heartbeat_camera(camera_id, False)  # reset to False for check
-            time.sleep(Config.SYNC_LOCAL_DATABASE_INTERVAL * 1.05)
+            time.sleep(Config.SYNC_LOCAL_DATABASE_INTERVAL * 1.1)
             data = json.loads(msg.payload)
             current_heartbeat = get_heartbeat_camera(camera_id)
             resp_topic = f"camera/{camera_id}/get_cameraalive/response"
