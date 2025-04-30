@@ -2,10 +2,12 @@
 set -x  # Keep tracing for debugging, remove if not needed
 
 #─── Configuration ──────────────────────────────────────────────────────────────
-CACHE_FILE="/usr/local/cekloksmk/.mac_ip_cache_${USER}.txt"
+CACHE_DIR="/usr/local/cekloksmk/caches"
+mkdir -p "$CACHE_DIR"  # Create directory if not exists
 TARGET_MAC="$1"
 TARGET_MAC="${TARGET_MAC^^}"
 CLEAN_MAC="${TARGET_MAC//:/}"
+CACHE_FILE="${CACHE_DIR}/.mac_ip_cache_${CLEAN_MAC}.txt"  # MAC-specific cache
 
 #─── Cache Management ──────────────────────────────────────────────────────────
 read_cache() {
@@ -35,16 +37,16 @@ write_cache() {
 lookup_ip_for_mac() {
   {
     # MAC normalization with validation
-    local mac=$(echo "$1" | tr -d '[:]' | tr '[:upper:]' '[:lower:]' 2>/dev/null)
-    [[ "${#mac}" -eq 12 ]] || return 1
+    local mac=$(echo "$1" | tr -d '[:]' | tr '[:upper:]' '[:lower:]')
+    [[ "${#mac}" -eq 12 ]] || { echo "Invalid MAC length" >&2; return 1; }
     
     # Network discovery with validation
     local network_info=$(ip route get 8.8.8.8 2>/dev/null | awk '{print $3,$5,$7}')
-    [[ -n "$network_info" ]] || return 2
+    [[ -n "$network_info" ]] || { echo "No network route" >&2; return 2; }
     
     local _ iface local_ip
     read -r _ iface local_ip <<< "$network_info"
-    [[ -n "$iface" && -n "$local_ip" ]] || return 3
+    [[ -n "$iface" && -n "$local_ip" ]] || { echo "Invalid network info" >&2; return 3; }
 
     # Subnet detection (works for /24 and larger subnets)
     local subnet_base=$(ip -4 addr show dev "$iface" | 
@@ -84,11 +86,15 @@ fi
 if [[ -z "$FOUND_IP" ]]; then
   LAST_IP=$(read_cache 2>/dev/null || true)
   if [[ -n "$LAST_IP" ]]; then
-    # Verify if cached IP still responds
-    if ping -c1 -W1 "$LAST_IP" &>/dev/null; then
-      FOUND_IP="$LAST_IP"
-      CACHE_SOURCE=" (stale but responsive)"
-    fi
+    # Verify with 3 ping attempts
+    for _ in {1..3}; do
+      if ping -c1 -W2 "$LAST_IP" &>/dev/null; then
+        FOUND_IP="$LAST_IP"
+        CACHE_SOURCE=" (stale but responsive)"
+        break
+      fi
+      sleep 1
+    done
   fi
 fi
 

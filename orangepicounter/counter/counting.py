@@ -2,9 +2,11 @@
 import argparse
 from datetime import UTC, datetime
 import json
-import cv2
+from pathlib import Path
 import time
 from uuid import uuid4
+
+import cv2
 
 from orangepicounter.config import Config
 from orangepicounter.database.local_db import (
@@ -200,11 +202,20 @@ def run(cap, camera_id):
         if get_visualize_file(camera_id):
             if file_out is None:
                 print(f"Recording video for {camera_id}")
+                recordings_dir = Path(Config.ROOT_DIRECTORY) / "recordings"
+                recordings_dir.mkdir(parents=True, exist_ok=True)
+
                 fourcc = cv2.VideoWriter_fourcc(*"MJPG")
+                filename = f"{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.avi"
+                file_path = recordings_dir / filename
+
+                print(f"--- Will be stored to {file_path}")
+
                 file_out = cv2.VideoWriter(
-                    Config.ROOT_DIRECTORY + f"/{camera_id}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}.avi",
+                    str(file_path),  # Convert Path to string for VideoWriter
                     fourcc,
-                    10.0, (frame.shape[1], frame.shape[0]),
+                    10.0, 
+                    (frame.shape[1], frame.shape[0]),
                 )
 
                 if not file_out.isOpened():
