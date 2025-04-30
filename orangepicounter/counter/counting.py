@@ -195,12 +195,14 @@ def run(cap, camera_id, localdebug=False):
             status = store_counts(count_manager=count_manager, camera_id=camera_id)
             
             # also check for pause
-            status = 1 if get_pause(camera_id) else status
+            paused = get_pause(camera_id)
+            if paused:
+                print("Camera is paused")
+            status = 1 if paused else status
 
-            # set heartbeat
-            set_heartbeat_camera(camera_id, True)
-
-            if status != 0:
+            if status == 0:
+                set_heartbeat_camera(camera_id, True)
+            else:
                 break
 
         if get_visualize_file(camera_id):
