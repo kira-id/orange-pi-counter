@@ -8,8 +8,8 @@ class Config:
     FRAME_COUNTER_MAX = 10_000
 
     # Background subtraction parameters
-    BACKGROUND_HISTORY = 120
-    BACKGROUND_VAR_THRESHOLD = 16
+    BACKGROUND_HISTORY = 600
+    BACKGROUND_VAR_THRESHOLD = 80
     BACKGROUND_DETECT_SHADOWS = False
 
     # Image processing parameters

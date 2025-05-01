@@ -2,6 +2,22 @@ import argparse
 import csv
 from typing import Dict, List
 
+def read_csv(target_path: str) -> List[Dict]:
+    """Read CSV file and convert back to original data types"""
+    data = []
+    with open(target_path, 'r', newline='') as csvfile:
+        reader = csv.DictReader(csvfile)
+        for row in reader:
+            # Convert types back from strings
+            converted = {
+                'filename': row['filename'],
+                'exits': int(row['exits']),
+                'entries': int(row['entries']),
+                'moving': row['moving'].lower() == 'true'
+            }
+            data.append(converted)
+    return data
+
 def compare_csv_results(file1: str, file2: str) -> None:
     """Compare two CSV result files and print detailed differences"""
     
@@ -14,7 +30,6 @@ def compare_csv_results(file1: str, file2: str) -> None:
     dict2 = {item['filename']: item for item in data2}
 
     # Find common and unique files
-    all_files = set(dict1.keys()).union(dict2.keys())
     common_files = set(dict1.keys()).intersection(dict2.keys())
     only_in_file1 = set(dict1.keys()) - common_files
     only_in_file2 = set(dict2.keys()) - common_files

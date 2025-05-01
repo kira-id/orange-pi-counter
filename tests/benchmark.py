@@ -21,22 +21,6 @@ def write_csv(data: List[Dict], target_path: str) -> None:
             converted_row['moving'] = str(converted_row['moving'])
             writer.writerow(converted_row)
 
-def read_csv(target_path: str) -> List[Dict]:
-    """Read CSV file and convert back to original data types"""
-    data = []
-    with open(target_path, 'r', newline='') as csvfile:
-        reader = csv.DictReader(csvfile)
-        for row in reader:
-            # Convert types back from strings
-            converted = {
-                'filename': row['filename'],
-                'exits': int(row['exits']),
-                'entries': int(row['entries']),
-                'moving': row['moving'].lower() == 'true'
-            }
-            data.append(converted)
-    return data
-
 def mock_analyze_file(filepath: str) -> Dict:
     """Mock function analyzing files and returning dictionary"""
     print("Analyzing file:", filepath)
@@ -80,14 +64,15 @@ def main():
     data = process_files(args.parent_dir, args.file_extensions)
     
     # Save data to CSV
+    Path(args.target_path).parent.mkdir(parents=True, exist_ok=True)
     write_csv(data, args.target_path)
     print(f"Successfully processed {len(data)} files and saved to {args.target_path}")
     
-    # Example of reading back the data
-    test_read = read_csv(args.target_path)
-    print("\nFirst 3 entries from CSV:")
-    for entry in test_read[:3]:
-        print(entry)
+    # # Example of reading back the data
+    # test_read = read_csv(args.target_path)
+    # print("\nFirst 3 entries from CSV:")
+    # for entry in test_read[:3]:
+    #     print(entry)
 
 if __name__ == '__main__':
     main()

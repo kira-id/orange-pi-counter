@@ -10,7 +10,7 @@ from orangepicounter.database.local_db import get_pause, set_heartbeat_camera
 
 logger = logging.getLogger(__name__)
 
-class CCTVStreamer:  
+class CCTVStreamer:
     def __init__(self, camera_ip, camera_mac):
         self.camera_ip = camera_ip
         # Use MAC address without colons as identifier
