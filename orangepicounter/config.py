@@ -3,7 +3,9 @@ import cv2
 class Config:
     # Fixed frame dimensions
     FRAME_SIZE = (160, 90)
+
     INITIAL_SKIP_FRAMES = 10
+    FRAME_COUNTER_MAX = 10_000
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 120

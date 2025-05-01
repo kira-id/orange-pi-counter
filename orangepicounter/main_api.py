@@ -171,7 +171,6 @@ def publish_events_loop(client, camera_id: str,
     - visualization runs every `viz_interval` seconds (default 0.1s)
     """
     last_move_time = time.time()
-    last_susp_time = time.time()
     last_viz_time = time.time()
     # determine sleep interval to be the smaller of the two
     sleep_interval = min(movement_interval, viz_interval)
@@ -188,10 +187,6 @@ def publish_events_loop(client, camera_id: str,
                         json.dumps({"timestamp": datetime.now(timezone.utc).isoformat()}),
                         qos=0
                     )
-                last_move_time = now
-
-            # check suspicious
-            if now - last_susp_time >= movement_interval:
                 if get_suspicious(camera_id):
                     topic = f"camera/{camera_id}/suspicious"
                     client.publish(
@@ -199,7 +194,7 @@ def publish_events_loop(client, camera_id: str,
                         json.dumps({"timestamp": datetime.now(timezone.utc).isoformat()}),
                         qos=0
                     )
-                last_susp_time = now
+                last_move_time = now
 
             # check visualization
             if now - last_viz_time >= viz_interval:

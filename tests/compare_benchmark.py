@@ -1,0 +1,84 @@
+import argparse
+import csv
+from typing import Dict, List
+
+def compare_csv_results(file1: str, file2: str) -> None:
+    """Compare two CSV result files and print detailed differences"""
+    
+    # Read both files using existing read_csv function
+    data1 = read_csv(file1)
+    data2 = read_csv(file2)
+
+    # Create dictionaries with filename as key
+    dict1 = {item['filename']: item for item in data1}
+    dict2 = {item['filename']: item for item in data2}
+
+    # Find common and unique files
+    all_files = set(dict1.keys()).union(dict2.keys())
+    common_files = set(dict1.keys()).intersection(dict2.keys())
+    only_in_file1 = set(dict1.keys()) - common_files
+    only_in_file2 = set(dict2.keys()) - common_files
+
+    # Compare common files
+    discrepancies = []
+    for filename in sorted(common_files):
+        res1 = dict1[filename]
+        res2 = dict2[filename]
+        
+        diff = {
+            'filename': filename,
+            'differences': []
+        }
+
+        if res1['exits'] != res2['exits']:
+            diff['differences'].append(f"exits ({res1['exits']} vs {res2['exits']})")
+        if res1['entries'] != res2['entries']:
+            diff['differences'].append(f"entries ({res1['entries']} vs {res2['entries']})")
+        if res1['moving'] != res2['moving']:
+            diff['differences'].append(f"moving ({res1['moving']} vs {res2['moving']})")
+
+        if diff['differences']:
+            discrepancies.append(diff)
+
+    # Print report
+    print(f"\nComparison Report:")
+    print(f"Total files in {file1}: {len(data1)}")
+    print(f"Total files in {file2}: {len(data2)}")
+    print(f"\nFiles only in {file1}: {len(only_in_file1)}")
+    print(f"Files only in {file2}: {len(only_in_file2)}")
+    print(f"Common files: {len(common_files)}")
+    print(f"Files with discrepancies: {len(discrepancies)}\n")
+
+    # Print detailed discrepancies
+    if discrepancies:
+        print("Detailed differences:")
+        for diff in discrepancies[:10]:  # Show first 10 discrepancies
+            print(f"\nFile: {diff['filename']}")
+            for d in diff['differences']:
+                print(f"  - {d}")
+        
+        if len(discrepancies) > 10:
+            print(f"\n... and {len(discrepancies)-10} more differences")
+
+    # Print unique files if any
+    if only_in_file1:
+        print(f"\nFiles only in {file1}:")
+        for f in sorted(only_in_file1)[:5]:
+            print(f"  - {f}")
+        if len(only_in_file1) > 5:
+            print(f"  ... and {len(only_in_file1)-5} more")
+
+    if only_in_file2:
+        print(f"\nFiles only in {file2}:")
+        for f in sorted(only_in_file2)[:5]:
+            print(f"  - {f}")
+        if len(only_in_file2) > 5:
+            print(f"  ... and {len(only_in_file2)-5} more")
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Compare two CSV result files')
+    parser.add_argument('file1', type=str, help='First CSV file')
+    parser.add_argument('file2', type=str, help='Second CSV file')
+    args = parser.parse_args()
+
+    compare_csv_results(args.file1, args.file2)

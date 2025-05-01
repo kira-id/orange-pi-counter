@@ -114,7 +114,7 @@ def run(cap, camera_id, localdebug=False):
         if not ret:
             break
 
-        frame_counter += 1
+        frame_counter = (frame_counter + 1) % Config.FRAME_COUNTER_MAX
 
         processed_frame, current_objs, movement_ratio = process_video_frame(
             frame, bg_sub, frame_counter
@@ -193,7 +193,7 @@ def run(cap, camera_id, localdebug=False):
         ):
             time_passed = time.time()
 
-            status = store_counts(count_manager=count_manager, camera_id=camera_id)
+            status = store_db_periodically(count_manager=count_manager, camera_id=camera_id)
             
             # also check for pause
             paused = get_pause(camera_id)
@@ -258,13 +258,17 @@ def run(cap, camera_id, localdebug=False):
 
             # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
 
-    store_counts(count_manager=count_manager, camera_id=camera_id)
+    store_db_periodically(count_manager=count_manager, camera_id=camera_id)
 
     print("out of counting loop. total counts:")
     print(f"- entries: {count_manager.entries}, total: {count_manager.total_entries}")
     print(f"- exits: {count_manager.exits}, total: {count_manager.total_exits}")
 
-    return status
+    return {
+        "entries": count_manager.total_entries,
+        "exits": count_manager.total_exits,
+        "moving": count_manager.moving,
+    }
 
     # print({
     #     "camera_id": camera_id,
@@ -280,7 +284,7 @@ Status has to be 0, otherwise it is moving or suspicious
 
 The situation in which it happens is when the camera is moving
 """
-def store_counts(count_manager: CountManager, camera_id: str):
+def store_db_periodically(count_manager: CountManager, camera_id: str):
     status = 0
 
     if count_manager.entries > 0:
@@ -339,6 +343,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id, localdebug=False)
+    run(cap, args.camera_id, localdebug=True)
     cap.release()
     cv2.destroyAllWindows()
