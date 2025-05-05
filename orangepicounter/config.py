@@ -15,13 +15,13 @@ class Config:
 
     # Image processing parameters
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
-    GAUSSIAN_BLUR_STD = 3
+    GAUSSIAN_BLUR_STD = 5
     DILATION_ITERATIONS = 1
     FRAME_EXTENSION_RATIO = 1.0/6.0
 
     # Bbox line detection parameters
     LINE_ANGLE_STEP = 30  # Degrees
-    LINE_SHIFT_STEP_RATIO = 0.1  # Width-based ratio
+    LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
     MIN_CONTOUR_AREA_RATIO = 0.001

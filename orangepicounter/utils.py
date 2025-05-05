@@ -51,7 +51,7 @@ def calculate_angle_distance(angle1, angle2):
     # Find the minimal angular difference (considering the circular nature of angles)
     min_diff = min(diff, 360 - diff)
     # Return the result normalized by 90 degrees
-    return min_diff / 90
+    return min_diff / 90.0
 
 def distance_to_virtual_line(point, origin, angle):
     angle_rad = radians(angle)

@@ -13,11 +13,6 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     # 1) velocity‐based prediction in normalized coords
     if avg_v is None:
         avg_v = np.array([0.0, 0.0])
-        # pos_diff = distance_to_virtual_line(
-        #     detection["center"],
-        #     last["line_start"],
-        #     last["angle"]
-        # )
 
     pred = last["center"] + avg_v
     pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
@@ -32,16 +27,13 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
         norm_size = h_norm + Config.EPSILON
 
     # have to be multiplier to norm_size
-    # print(last["center"], np.array(detection["center"]), np.sqrt(np.sum((last["center"] - np.array(detection["center"])**2))), pos_diff, norm_size)
     cost_pos = pos_diff / norm_size
 
     options = [last["area"], detection["area"]]
     index = np.argmax(options)
     area_diff = np.sqrt(options[index] / options[1 - index])
-    # print(detection["center"], pos_diff, norm_size, area_diff)
-    # return cost_pos + 2 * ang_diff
-    # print(ang_diff, area_diff)
-    return cost_pos * area_diff + ang_diff
+
+    return cost_pos * area_diff + ang_diff * 2.0
 
 
 def size_metric(obj):
@@ -121,8 +113,6 @@ def update_counts(tracks: dict, count_manager: CountManager):
             if (bottom_norm - curr_bottom <= bp_bottom and
                 bottom_norm - min_bottom > bp_bottom and
                 delta_y > dir_thresh):
-                # print(max_obj, min_obj, bottom_norm - curr_bottom, bottom_norm - min_bottom)
-                # print(tid)
                 count_manager.exits += 1
                 count_manager.total_exits += 1
                 count_manager.counted_tracks.add(tid)

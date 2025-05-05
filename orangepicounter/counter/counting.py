@@ -93,11 +93,6 @@ def run(cap, camera_id, localdebug=False):
         varThreshold=Config.BACKGROUND_VAR_THRESHOLD,
         detectShadows=Config.BACKGROUND_DETECT_SHADOWS
     )
-    # bg_sub = cv2.bgsegm.createBackgroundSubtractorGMG(
-    #     # minPixelStability=1,
-    #     # useHistory=True
-    # )
-    # bg_sub = bgs.SuBSENSE()
 
     tracks = {}
     countdowns = {}
@@ -161,19 +156,9 @@ def run(cap, camera_id, localdebug=False):
                         total_w += dt
                     avg_v = (sum(v[0] for v in velocities)/(total_w + Config.EPSILON),
                             sum(v[1] for v in velocities)/(total_w + Config.EPSILON))
-                    
-                    # prev = track_history[-2]["center"]
-                    # curr = track_history[-1]["center"]
-
-                    # avg_v = (
-                    #     (curr[0]-prev[0]),
-                    #     (curr[1]-prev[1])
-                    # )
-                    # print(f"avg_v: {avg_v}")
 
                     avg_vs[tid] = avg_v
 
-                    # print(tid, avg_v, preds[tid])
                     # 2) movement angle
                     mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
                     mov_ang = degrees(atan2(mv[1], mv[0])) % 180
@@ -182,11 +167,14 @@ def run(cap, camera_id, localdebug=False):
 
                 mov_angs[tid] = mov_ang
 
-            # print()
             for obj_idx, obj in enumerate(current_objs):
                 for track_idx, tid in enumerate(track_ids):
-                    cost = calculate_object_matching_cost(tracks[tid], obj, avg_vs.get(tid), mov_angs.get(tid))
-                    # print("-", obj_idx, tid, tracks[tid][-1]["center"], obj["center"], cost)
+                    cost = calculate_object_matching_cost(
+                        tracks[tid],
+                        obj,
+                        avg_vs.get(tid),
+                        mov_angs.get(tid)
+                    )
                     if cost <= Config.MAX_TRACK_COST:
                         valid_matches.append((obj_idx, track_idx, cost))
             valid_matches.sort(key=lambda x: x[2])
@@ -221,11 +209,8 @@ def run(cap, camera_id, localdebug=False):
                         if avg_v is not None:
                             last = {**tracks[tid][-1]}
                             last["world_coords"] += avg_v
-                            # print("last_center", last["center"], avg_v)
                             last["center"] += avg_v
-                            # print("last_center", last["center"], avg_v)
                             tracks[tid].append(last)
-                            # print(tracks[tid])
 
         elif current_objs:
             # no existing tracks → initialize
@@ -260,12 +245,6 @@ def run(cap, camera_id, localdebug=False):
         # filter tracks if outside of frame (when more than one track)
         for tid, history in list(tracks.items()):
             if len(history) > 1:
-
-        #         if coords[0] < 0 or coords[1] < 0:
-        #             # remove track
-        #             tracks.pop(tid, None)
-        #             countdowns.pop(tid, None)
-        #             avg_vs.pop(tid, None)
                 coords = history[-1]["center"]
                 size = history[-1]["size"]
                 x = coords[0]
@@ -278,8 +257,6 @@ def run(cap, camera_id, localdebug=False):
                     tracks.pop(tid, None)
                     countdowns.pop(tid, None)
                     avg_vs.pop(tid, None)
-
-        # print(tracks.keys())
 
         # store to database
         if (
@@ -365,14 +342,6 @@ def run(cap, camera_id, localdebug=False):
         "moving": count_manager.moving,
     }
 
-    # print({
-    #     "camera_id": camera_id,
-    #     "entries": count_manager.entries,
-    #     "exits": count_manager.exits,
-    #     "moving": count_manager.moving,
-    #     "suspicious": count_manager.suspicious,
-    # })
-
 
 """
 Status has to be 0, otherwise it is moving or suspicious
@@ -401,23 +370,11 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         count_manager.exits = 0
 
     if count_manager.moving:
-        # insert_count(
-        #     camera_id,
-        #     MetricType.MOVING,
-        #     count_manager.last_camera_movement_time,
-        #     int(count_manager.moving)
-        # )
         set_movement(camera_id, True)
         count_manager.moving = False
         status = 1
 
     if count_manager.suspicious:
-        # insert_count(
-        #     camera_id,
-        #     MetricType.SUSPICIOUS,
-        #     count_manager.last_suspicious_time,
-        #     int(count_manager.suspicious)
-        # )
         set_suspicious(camera_id, True)
         count_manager.suspicious = False
 
