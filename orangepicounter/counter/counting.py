@@ -167,6 +167,7 @@ def run(cap, camera_id, localdebug=False):
 
                 mov_angs[tid] = mov_ang
 
+            # print()
             for obj_idx, obj in enumerate(current_objs):
                 for track_idx, tid in enumerate(track_ids):
                     cost = calculate_object_matching_cost(
@@ -175,12 +176,14 @@ def run(cap, camera_id, localdebug=False):
                         avg_vs.get(tid),
                         mov_angs.get(tid)
                     )
+                    # print("-", tid, obj_idx, cost)
                     if cost <= Config.MAX_TRACK_COST:
                         valid_matches.append((obj_idx, track_idx, cost))
             valid_matches.sort(key=lambda x: x[2])
 
             matched_objs = set()
             matched_tracks = set()
+
             for obj_idx, track_idx, cost in valid_matches:
                 if obj_idx not in matched_objs and track_idx not in matched_tracks:
                     tid = track_ids[track_idx]
@@ -237,23 +240,26 @@ def run(cap, camera_id, localdebug=False):
 
         # counting & cleanup
         # update_counts(tracks, count_manager)
-        tracks_to_remove = update_counts(tracks, count_manager)
+        tracks_to_remove, tracks_history_to_reset = update_counts(tracks, count_manager)
         for tid in tracks_to_remove:
             tracks.pop(tid, None)
             countdowns.pop(tid, None)
+        for tid in tracks_history_to_reset:
+            tracks[tid] = [tracks[tid][-1]]
+            countdowns[tid] = Config.MAX_COUNTDOWN
 
         # filter tracks if outside of frame (when more than one track)
         for tid, history in list(tracks.items()):
             if len(history) > 1:
                 coords = history[-1]["center"]
                 size = history[-1]["size"]
-                x = coords[0]
-                y = coords[1]
                 w = size[0]
                 h = size[1]
+                x = coords[0] - w / 2.0
+                y = coords[1] - h / 2.0
 
                 # Skip if completely outside frame (no clipping)
-                if x + w <= 0 or y + h <= 0 or x >= 1.0 or y >= 1.0:
+                if x + w < 0 or y + h < 0 or x > 1.0 or y > 1.0:
                     tracks.pop(tid, None)
                     countdowns.pop(tid, None)
                     avg_vs.pop(tid, None)

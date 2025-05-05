@@ -24,8 +24,6 @@ class CountManager:
         self.total_entries = 0
         self.total_exits = 0
 
-        self.counted_tracks = set()
-
         # New fields for tracking flags and their timestamps
         self.suspicious = False
         self.moving = False

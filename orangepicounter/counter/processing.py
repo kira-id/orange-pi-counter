@@ -112,11 +112,22 @@ def process_contour(cnt, movement, border_x, border_y):
     #     return None
 
     # Extract patches with guaranteed matching dimensions
-    movement_patch = movement[y:y+h, x:x+w].astype(np.float32) / 255.
+    movement_patch = movement[y:y+h, x:x+w].astype(np.float32)
+    
+    if movement_patch.sum() < 0.0:
+        return None
+    
+    movement_patch = np.maximum(0, movement_patch)
 
     # this represents shadow, reject shadow
-    if (movement_patch.sum() / movement_patch.size) < 0.0:
-        return None
+    # cv2.imshow("movement_patch", ori[y:y+h, x:x+w].astype(np.uint8))
+    # cv2.imshow("movement_patch", movement_patch.astype(np.uint8))
+    # cv2.waitKey(0)
+    # print()
+    # print(movement_patch.max())
+    # print(movement_patch.min())
+    # print(movement_patch.sum() / np.count_nonzero(movement_patch))
+    # print()
 
     angle, x_off, y_off, _ = find_dominant_direction_jit(
         movement_patch, w, h,
@@ -169,9 +180,9 @@ def process_frame(frame, bg_subtractor):
 
     # apply the erode to filter out the motion blur
     ori_movement = blurred.astype(np.float32) - bg_img.astype(np.float32)
+    ori_movement[fg_mask <= 0] = 0.0
 
     movement = np.maximum(0, ori_movement)
-    movement[fg_mask <= 0] = 0
     movement = movement.astype(np.uint8)
 
     # blur the frame to remove noise
@@ -188,7 +199,7 @@ def process_frame(frame, bg_subtractor):
     eroded  = cv2.erode(
         morph,
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
-        iterations=Config.DILATION_ITERATIONS)
+        iterations=Config.EROSION_ITERATIONS)
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
@@ -205,15 +216,20 @@ def process_frame(frame, bg_subtractor):
     )
 
     objects = []
-    with ThreadPoolExecutor(max_workers=4) as exe:
-        futures = [
-            exe.submit(process_contour, cnt, ori_movement, border_x, border_y)
-            for cnt in contours
-        ]
-        for f in futures:
-            obj = f.result()
-            if obj is not None:
-                objects.append(obj)
+    # with ThreadPoolExecutor(max_workers=4) as exe:
+    #     futures = [
+    #         exe.submit(process_contour, cnt, ori_movement, border_x, border_y)
+    #         for cnt in contours
+    #     ]
+    #     for f in futures:
+    #         obj = f.result()
+    #         if obj is not None:
+    #             objects.append(obj)
+
+    for cnt in contours:
+        obj = process_contour(cnt, ori_movement, border_x, border_y)
+        if obj is not None:
+            objects.append(obj)
 
     # the result given by process_contour is no more border_size
     birds = [bird for bird in objects if bird is not None]

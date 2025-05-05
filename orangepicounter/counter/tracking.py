@@ -1,7 +1,7 @@
 # tracking.py
 import numpy as np
 from orangepicounter.config import Config
-from orangepicounter.utils import CountManager, calculate_angle_distance, distance_to_virtual_line
+from orangepicounter.utils import CountManager, calculate_angle_distance
 
 def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     """
@@ -32,8 +32,9 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     options = [last["area"], detection["area"]]
     index = np.argmax(options)
     area_diff = np.sqrt(options[index] / options[1 - index])
-
-    return cost_pos * area_diff + ang_diff * 2.0
+    # print(pos_diff, norm_size, area_diff, ang_diff, mov_ang)
+    # print(cost_pos * area_diff + ang_diff * 2.0)
+    return cost_pos * area_diff + ang_diff
 
 
 def size_metric(obj):
@@ -50,6 +51,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
     count_manager.counted_tracks: set of tids already counted.
     """
     tracks_to_remove = []
+    tracks_history_to_reset = []
 
     # normalized frame boundaries
     bottom_norm = 1.0
@@ -86,7 +88,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
                 print(f"Ignoring track {tid}: max axis range {max_dist:.2f} px < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO * diag_px}")
                 continue
 
-        if tid in count_manager.counted_tracks or len(history) < Config.MIN_TRACK_LENGTH:
+        if len(history) < Config.MIN_TRACK_LENGTH:
             continue
 
         # extremes in normalized y
@@ -108,6 +110,10 @@ def update_counts(tracks: dict, count_manager: CountManager):
         min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
         max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
 
+        # print(last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
+        #     bottom_norm - min_bottom,
+        #     delta_y)
+
         # EXIT (downward)
         if is_down:
             if (bottom_norm - curr_bottom <= bp_bottom and
@@ -115,7 +121,6 @@ def update_counts(tracks: dict, count_manager: CountManager):
                 delta_y > dir_thresh):
                 count_manager.exits += 1
                 count_manager.total_exits += 1
-                count_manager.counted_tracks.add(tid)
                 tracks_to_remove.append(tid)
                 continue
 
@@ -126,8 +131,7 @@ def update_counts(tracks: dict, count_manager: CountManager):
                 delta_y > dir_thresh):
                 count_manager.entries += 1
                 count_manager.total_entries += 1
-                count_manager.counted_tracks.add(tid)
-                # tracks_to_remove.append(tid)
+                tracks_history_to_reset.append(tid)
                 continue
 
-    return tracks_to_remove
+    return tracks_to_remove, tracks_history_to_reset

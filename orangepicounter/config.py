@@ -17,6 +17,7 @@ class Config:
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
     GAUSSIAN_BLUR_STD = 3
     DILATION_ITERATIONS = 1
+    EROSION_ITERATIONS = 1
     FRAME_EXTENSION_RATIO = 1.0/6.0
 
     # Bbox line detection parameters
