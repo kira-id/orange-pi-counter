@@ -260,6 +260,8 @@ def run(cap, camera_id, localdebug=False):
 
         # store to database
         if (
+            (not count_manager.moving) or
+            (not count_manager.suspicious) or
             (time.time() - time_passed)
             >= Config.SYNC_LOCAL_DATABASE_INTERVAL
         ):
