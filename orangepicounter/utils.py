@@ -46,7 +46,12 @@ class CountManager:
         self.moving = False
 
 def calculate_angle_distance(angle1, angle2):
-    return (abs(angle1 - angle2) % 90) / 90
+    # Calculate the absolute difference between the two angles
+    diff = abs(angle1 - angle2)
+    # Find the minimal angular difference (considering the circular nature of angles)
+    min_diff = min(diff, 360 - diff)
+    # Return the result normalized by 90 degrees
+    return min_diff / 90
 
 def distance_to_virtual_line(point, origin, angle):
     angle_rad = radians(angle)

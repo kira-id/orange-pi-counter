@@ -1,59 +1,47 @@
 # tracking.py
-from math import atan2, degrees
 import numpy as np
 from orangepicounter.config import Config
 from orangepicounter.utils import CountManager, calculate_angle_distance, distance_to_virtual_line
 
-def calculate_object_matching_cost(track_history, detection):
+def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     """
     Both track_history[*]['center'] and detection['center'] are (x_norm, y_norm) in [0,1].
     world_coords = (x_norm, y_norm).
     """
-    epsilon = 1e-6
     last = track_history[-1]
 
     # 1) velocity‐based prediction in normalized coords
-    if len(track_history) >= 2:
-        velocities = []
-        weights = []
-        N = len(track_history)
-        for i in range(1, N):
-            prev = track_history[i-1]["center"]
-            curr = track_history[i]["center"]
-            dt = N - i
-            velocities.append(((curr[0]-prev[0])*dt, (curr[1]-prev[1])*dt))
-            weights.append(dt)
-        total_w = sum(weights)
-        avg_v = (sum(v[0] for v in velocities)/(total_w+epsilon),
-                 sum(v[1] for v in velocities)/(total_w+epsilon))
-        pred = (last["center"][0] + avg_v[0],
-                last["center"][1] + avg_v[1])
-        pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
-    else:
-        pos_diff = distance_to_virtual_line(
-            detection["center"],
-            last["line_start"],
-            last["angle"]
-        )
+    if avg_v is None:
+        avg_v = np.array([0.0, 0.0])
+        # pos_diff = distance_to_virtual_line(
+        #     detection["center"],
+        #     last["line_start"],
+        #     last["angle"]
+        # )
 
-    # 2) movement angle
-    if len(track_history) >= 2:
-        mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
-        mov_ang = degrees(atan2(mv[1], mv[0])) % 180
-    else:
-        mov_ang = last["angle"] % 180
+    pred = last["center"] + avg_v
+    pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
 
-    ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
+    ang_diff = calculate_angle_distance(mov_ang or 90.0, detection["angle"])
 
     # 3) size normalization: world_coords store normalized w,h
     w_norm, h_norm = last["size"]
     if mov_ang < 45 or mov_ang > 135:
-        norm_size = w_norm + epsilon
+        norm_size = w_norm + Config.EPSILON
     else:
-        norm_size = h_norm + epsilon
+        norm_size = h_norm + Config.EPSILON
+
+    # have to be multiplier to norm_size
+    # print(last["center"], np.array(detection["center"]), np.sqrt(np.sum((last["center"] - np.array(detection["center"])**2))), pos_diff, norm_size)
     cost_pos = pos_diff / norm_size
-    # print(cost_pos + ang_diff * 2)
-    return cost_pos + ang_diff * 2
+
+    options = [last["area"], detection["area"]]
+    index = np.argmax(options)
+    area_diff = np.sqrt(options[index] / options[1 - index])
+    # print(detection["center"], pos_diff, norm_size, area_diff)
+    # return cost_pos + 2 * ang_diff
+    # print(ang_diff, area_diff)
+    return cost_pos * area_diff + ang_diff
 
 
 def size_metric(obj):
@@ -133,6 +121,8 @@ def update_counts(tracks: dict, count_manager: CountManager):
             if (bottom_norm - curr_bottom <= bp_bottom and
                 bottom_norm - min_bottom > bp_bottom and
                 delta_y > dir_thresh):
+                # print(max_obj, min_obj, bottom_norm - curr_bottom, bottom_norm - min_bottom)
+                # print(tid)
                 count_manager.exits += 1
                 count_manager.total_exits += 1
                 count_manager.counted_tracks.add(tid)

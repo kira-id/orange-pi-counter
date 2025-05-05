@@ -91,13 +91,17 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_r
 
     return best_angle, best_x_offset, best_y_offset, max_line_strength
 
+i = 0
 
 def process_contour(cnt, gaussian, bg_img, border_x, border_y):
+    global i
+
     full_w, full_h = Config.FRAME_SIZE
     
     # Area check using ratio
-    min_area = Config.MIN_CONTOUR_AREA_RATIO * full_w * full_h
-    if cv2.contourArea(cnt) < min_area:
+    min_area = Config.MIN_CONTOUR_AREA_RATIO
+    area = cv2.contourArea(cnt) / (full_w * full_h)
+    if area < min_area:
         return None
 
     x, y, w, h = cv2.boundingRect(cnt)
@@ -118,6 +122,8 @@ def process_contour(cnt, gaussian, bg_img, border_x, border_y):
 
     # Now safe to compute difference
     movement = movement_patch - bg_patch
+    cv2.imwrite(f"examples/movement{i}.png", np.maximum(0, movement).astype(np.uint8))
+    i += 1
     movement = movement / 255.
 
     # this represents shadow, reject shadow
@@ -140,13 +146,13 @@ def process_contour(cnt, gaussian, bg_img, border_x, border_y):
     line_y = (y0 + y_off) / full_h
 
     return {
-        "center": (center_x, center_y),
+        "center": np.array((center_x, center_y)),
         "size": (size_w, size_h),
+        "area": area,
         "angle": angle,
-        "world_coords": (center_x - size_w/2, center_y - size_h/2),
+        "world_coords": np.array((center_x - size_w/2, center_y - size_h/2)),
         "line_start": (line_x, line_y)
     }
-
 
 def process_frame(frame, bg_subtractor):
     gray    = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -168,31 +174,81 @@ def process_frame(frame, bg_subtractor):
         cv2.BORDER_REPLICATE
     )
 
-    median   = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    # gaussian = cv2.GaussianBlur(
-    #     median,
-    #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-    #     Config.GAUSSIAN_BLUR_STD
-    # )
-    blurred = cv2.bilateralFilter(
-        src=median,
-        d=5,                   # Reduced pixel neighborhood (original: 9)
-        sigmaColor=50,         # Lower color sigma for small images
-        sigmaSpace=50           # Matches spatial sigma
+    blurred   = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    blurred = cv2.GaussianBlur(
+        blurred,
+        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+        Config.GAUSSIAN_BLUR_STD
     )
+    # blurred = extended
+
+    # blurred = extended
+    # blurred = cv2.bilateralFilter(
+    #     src=median,
+    #     d=5,                   # Reduced pixel neighborhood (original: 9)
+    #     sigmaColor=50,         # Lower color sigma for small images
+    #     sigmaSpace=50           # Matches spatial sigma
+    # )
 
     fg_mask = bg_subtractor.apply(blurred)
     bg_img = bg_subtractor.getBackgroundImage()
     if bg_img is None:
         bg_img = np.zeros_like(blurred)
 
+    # apply the erode to filter out the motion blur
+    movement = blurred.astype(np.float32) - bg_img.astype(np.float32)
+    movement = np.maximum(0, movement)
+    
+    movement[fg_mask <= 0] = 0
+    # movement = movement / movement.max() * 255.0
+    movement = movement.astype(np.uint8)
+
+    # blur the frame to remove noise
+    movement = cv2.GaussianBlur(
+        movement,
+        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+        Config.GAUSSIAN_BLUR_STD
+    )
+
+    morph = cv2.dilate(
+        movement,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
+        iterations=1)
+    eroded  = cv2.erode(
+        morph,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
+        iterations=1)
+    # eroded = movement
+    
+    # thresholded = eroded
+    # eroded[eroded > 0] = 255
+    # cv2.imshow("blurred", blurred)
+    # cv2.imshow("movement", movement)
+    # cv2.imshow("eroded", eroded)
+    # # cv2.imshow("thresholded", thresholded)
+
+    # cv2.waitKey(0)
+
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
     movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
 
-    # dilated  = cv2.dilate(fg_mask, None, iterations=Config.DILATION_ITERATIONS)
+    # kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3))
+    # eroded  = cv2.erode(fg_mask, 3, iterations=Config.DILATION_ITERATIONS)
+    # cv2.imshow("asdf", dilated); cv2.waitKey(0)
+
+    # # 15px horizontal kernel (expect horizontal blur)
+    # kernel = cv2.getStructuringElement(
+    #     cv2.MORPH_RECT, 
+    #     (15, 3)  # Width matches expected blur length
+    # )
+
+    # # Blur-aligned processing
+    # fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+    # fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7,7)))
+
     contours, _ = cv2.findContours(
-        fg_mask,
+        eroded,
         cv2.RETR_EXTERNAL,
         cv2.CHAIN_APPROX_SIMPLE
     )

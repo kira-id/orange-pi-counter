@@ -2,12 +2,14 @@
 import argparse
 from datetime import timezone, datetime
 import json
+from math import atan2, degrees
 from pathlib import Path
 import time
 from uuid import uuid4
 
 import cv2
 
+import numpy as np
 from orangepicounter.config import Config
 from orangepicounter.database.local_db import (
     get_pause,
@@ -20,7 +22,7 @@ from orangepicounter.database.local_db import (
     set_movement,
     set_suspicious,
 )
-from orangepicounter.helpers.image import downscale_antialiased, serialize_opencv
+from orangepicounter.helpers.image import serialize_opencv
 from orangepicounter.utils import CountManager, MetricType
 from orangepicounter.counter.processing import process_video_frame
 from orangepicounter.counter.tracking import update_counts, calculate_object_matching_cost
@@ -91,9 +93,15 @@ def run(cap, camera_id, localdebug=False):
         varThreshold=Config.BACKGROUND_VAR_THRESHOLD,
         detectShadows=Config.BACKGROUND_DETECT_SHADOWS
     )
+    # bg_sub = cv2.bgsegm.createBackgroundSubtractorGMG(
+    #     # minPixelStability=1,
+    #     # useHistory=True
+    # )
+    # bg_sub = bgs.SuBSENSE()
 
     tracks = {}
     countdowns = {}
+    avg_vs = {}
 
     # prepare the data handling
     set_movement(camera_id, False)
@@ -111,6 +119,7 @@ def run(cap, camera_id, localdebug=False):
     while cap.isOpened():
         # start_time = time.time()
         ret, frame = cap.read()
+
         if not ret:
             break
 
@@ -129,12 +138,55 @@ def run(cap, camera_id, localdebug=False):
             continue
 
         # --- tracking logic ---
+        # print(tracks.keys())
         if tracks and current_objs:
             valid_matches = []
             track_ids = list(tracks.keys())
+            mov_angs = {}
+
+            # generate predictions
+            for track_idx, tid in enumerate(track_ids):
+                track_history = tracks[tid]
+                last = track_history[-1]
+
+                if len(track_history) >= 2:
+                    velocities = []
+                    total_w = 0
+                    N = len(track_history)
+                    for i in range(1, N):
+                        prev = track_history[i-1]["center"]
+                        curr = track_history[i]["center"]
+                        dt = i
+                        velocities.append(((curr[0]-prev[0])*dt, (curr[1]-prev[1])*dt))
+                        total_w += dt
+                    avg_v = (sum(v[0] for v in velocities)/(total_w + Config.EPSILON),
+                            sum(v[1] for v in velocities)/(total_w + Config.EPSILON))
+                    
+                    # prev = track_history[-2]["center"]
+                    # curr = track_history[-1]["center"]
+
+                    # avg_v = (
+                    #     (curr[0]-prev[0]),
+                    #     (curr[1]-prev[1])
+                    # )
+                    # print(f"avg_v: {avg_v}")
+
+                    avg_vs[tid] = avg_v
+
+                    # print(tid, avg_v, preds[tid])
+                    # 2) movement angle
+                    mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
+                    mov_ang = degrees(atan2(mv[1], mv[0])) % 180
+                else:
+                    mov_ang = last["angle"] % 180
+
+                mov_angs[tid] = mov_ang
+
+            # print()
             for obj_idx, obj in enumerate(current_objs):
                 for track_idx, tid in enumerate(track_ids):
-                    cost = calculate_object_matching_cost(tracks[tid], obj)
+                    cost = calculate_object_matching_cost(tracks[tid], obj, avg_vs.get(tid), mov_angs.get(tid))
+                    # print("-", obj_idx, tid, tracks[tid][-1]["center"], obj["center"], cost)
                     if cost <= Config.MAX_TRACK_COST:
                         valid_matches.append((obj_idx, track_idx, cost))
             valid_matches.sort(key=lambda x: x[2])
@@ -163,6 +215,17 @@ def run(cap, camera_id, localdebug=False):
                     if countdowns[tid] <= 0:
                         del tracks[tid]
                         del countdowns[tid]
+                        avg_vs.pop(tid, None)
+                    else:
+                        avg_v = avg_vs.get(tid)
+                        if avg_v is not None:
+                            last = {**tracks[tid][-1]}
+                            last["world_coords"] += avg_v
+                            # print("last_center", last["center"], avg_v)
+                            last["center"] += avg_v
+                            # print("last_center", last["center"], avg_v)
+                            tracks[tid].append(last)
+                            # print(tracks[tid])
 
         elif current_objs:
             # no existing tracks → initialize
@@ -178,6 +241,14 @@ def run(cap, camera_id, localdebug=False):
                 if countdowns[tid] <= 0:
                     del tracks[tid]
                     del countdowns[tid]
+                    avg_vs.pop(tid, None)
+                else:
+                    avg_v = avg_vs.get(tid)
+                    if avg_v is not None:
+                        last = {**tracks[tid][-1]}
+                        last["world_coords"] += avg_v
+                        last["center"] += avg_v
+                        tracks[tid].append(last)
 
         # counting & cleanup
         # update_counts(tracks, count_manager)
@@ -185,6 +256,30 @@ def run(cap, camera_id, localdebug=False):
         for tid in tracks_to_remove:
             tracks.pop(tid, None)
             countdowns.pop(tid, None)
+
+        # filter tracks if outside of frame (when more than one track)
+        for tid, history in list(tracks.items()):
+            if len(history) > 1:
+
+        #         if coords[0] < 0 or coords[1] < 0:
+        #             # remove track
+        #             tracks.pop(tid, None)
+        #             countdowns.pop(tid, None)
+        #             avg_vs.pop(tid, None)
+                coords = history[-1]["center"]
+                size = history[-1]["size"]
+                x = coords[0]
+                y = coords[1]
+                w = size[0]
+                h = size[1]
+
+                # Skip if completely outside frame (no clipping)
+                if x + w <= 0 or y + h <= 0 or x >= 1.0 or y >= 1.0:
+                    tracks.pop(tid, None)
+                    countdowns.pop(tid, None)
+                    avg_vs.pop(tid, None)
+
+        # print(tracks.keys())
 
         # store to database
         if (
@@ -291,7 +386,6 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         insert_count(
             camera_id,
             MetricType.ENTRY,
-            "second",
             datetime.now(timezone.utc),
             count_manager.entries
         )
@@ -301,7 +395,6 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         insert_count(
             camera_id,
             MetricType.EXIT,
-            "second",
             datetime.now(timezone.utc),
             count_manager.exits
         )
@@ -311,7 +404,6 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         # insert_count(
         #     camera_id,
         #     MetricType.MOVING,
-        #     "second",
         #     count_manager.last_camera_movement_time,
         #     int(count_manager.moving)
         # )
@@ -323,7 +415,6 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         # insert_count(
         #     camera_id,
         #     MetricType.SUSPICIOUS,
-        #     "second",
         #     count_manager.last_suspicious_time,
         #     int(count_manager.suspicious)
         # )
@@ -343,6 +434,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id, localdebug=True)
+    run(cap, args.camera_id, localdebug=False)
     cap.release()
     cv2.destroyAllWindows()

@@ -49,12 +49,11 @@ KEEPALIVE = Config.KEEPALIVE
 def _get_metric_counts(
     camera_id: str,
     metric: MetricType,
-    division: str,
     start_time: datetime,
     end_time: datetime,
 ) -> List[Dict]:
     init_tables(camera_id)
-    return get_counts(camera_id, metric, division, start_time, end_time)
+    return get_counts(camera_id, metric, start_time, end_time)
 
 
 def on_connect(client, userdata, flags, rc, properties=None):
@@ -144,11 +143,10 @@ def on_message(client, userdata, msg):
     if action.lower() in [m.value for m in MetricType]:
         try:
             data = json.loads(msg.payload)
-            division = "second"  # hardcoded for now
             start_time = datetime.fromisoformat(data['start_time'])
             end_time = datetime.fromisoformat(data['end_time'])
             metric = MetricType(action.lower())
-            counts = _get_metric_counts(camera_id, metric, division, start_time, end_time)
+            counts = _get_metric_counts(camera_id, metric, start_time, end_time)
             resp_topic = f"camera/{camera_id}/{action}/response"
             client.publish(resp_topic, json.dumps({
                 "data": counts,

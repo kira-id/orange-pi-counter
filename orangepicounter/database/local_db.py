@@ -1,5 +1,4 @@
 from datetime import timezone, datetime, timezone
-import base64
 import time
 from sqlalchemy import (
     create_engine, MetaData, Table,
@@ -7,7 +6,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Engine
 from typing import List, Dict, Union
-from typing import Optional, Tuple
 
 from orangepicounter.utils import MetricType
 from orangepicounter.config import Config
@@ -20,41 +18,38 @@ storage = PersistentStorage(ram=True)
 metadata = MetaData()
 
 # Table structure
-def _table_for(camera_id: str, metric: str, division: str):
+def _table_for(camera_id: str, metric: str):
     return Table(
-        f"{metric}_{division}_{camera_id}", metadata,
+        f"{metric}_{camera_id}", metadata,
         Column("id", Integer, primary_key=True),
         Column("time", DateTime, nullable=False),
         Column("value", Integer, nullable=False),
-        Column("synced", Integer, default=0, nullable=False),
         extend_existing=True
     )
 
 # Insert functions, remember time is in utc!
-def insert_count(camera_id: str, metric: Union[str, MetricType], division: str, time: datetime, value: int):
-    """Insert count data for a specific metric and time division"""
+def insert_count(camera_id: str, metric: Union[str, MetricType], time: datetime, value: int):
+    """Insert count data for a specific metric"""
     # Handle both string and MetricType input
     metric_str = metric.value if isinstance(metric, MetricType) else metric
     
-    if division not in Config.TIME_UNITS:
-        raise ValueError(f"Invalid division. Must be one of {Config.TIME_UNITS}")
     if metric_str not in [m.value for m in MetricType]:
         raise ValueError(f"Invalid metric. Must be one of {[m.value for m in MetricType]}")
 
-    tbl = _table_for(camera_id, metric_str, division)
+    tbl = _table_for(camera_id, metric_str)
     with engine.begin() as conn:
         conn.execute(tbl.insert().values(
             time=time.astimezone(timezone.utc),
             value=value,
-            synced=0
         ))
 
 # Get functions
-def get_counts(camera_id: str, metric: Union[str, MetricType], division: str, 
-              start_time: datetime, end_time: datetime) -> List[Dict]:
+def get_counts(
+        camera_id: str, metric: Union[str, MetricType],
+        start_time: datetime, end_time: datetime) -> List[Dict]:
     """Get counts for a specific metric and time range"""
     metric_str = metric.value if isinstance(metric, MetricType) else metric
-    tbl = _table_for(camera_id, metric_str, division)
+    tbl = _table_for(camera_id, metric_str)
     with engine.connect() as conn:
         result = conn.execute(
             select(tbl.c.time, tbl.c.value)
@@ -65,22 +60,11 @@ def get_counts(camera_id: str, metric: Union[str, MetricType], division: str,
             "value": row.value
         } for row in result]
 
-def get_available_divisions(camera_id: str, metric: Union[str, MetricType]) -> List[str]:
-    """Get available time divisions for a specific metric"""
-    metric_str = metric.value if isinstance(metric, MetricType) else metric
-    divisions = []
-    with engine.connect() as conn:
-        for unit in Config.TIME_UNITS:
-            if engine.dialect.has_table(conn, f"{metric_str}_{unit}_{camera_id}"):
-                divisions.append(unit)
-    return sorted(divisions, key=lambda x: Config.TIME_UNITS.index(x))
-
 # Table initialization
 def init_tables(camera_id: str):
     """Initialize all tables for a camera"""
     for metric in MetricType:
-        for division in Config.TIME_UNITS:
-            _table_for(camera_id, metric.value, division)
+        _table_for(camera_id, metric.value)
     metadata.create_all(engine)
 
 def set_pause(
