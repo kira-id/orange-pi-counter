@@ -8,6 +8,7 @@ from orangepicounter.helpers.image import downscale_antialiased
 
 def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_ratio):
     max_line_strength = 0.0
+    all_strengths = []
     best_angle = 0.0
     best_x_offset = 0
     best_y_offset = 0
@@ -23,7 +24,8 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_r
     # Priority 1: Check strong vertical lines (90 degrees)
     for x_offset in range(0, width, x_step):
         strength = float(np.sum(cropped_img[:, x_offset]))
-        
+        all_strengths.append(strength)
+
         # Only update if significantly stronger than current best
         if strength > max_line_strength or (strength > strength_threshold and strength > max_line_strength):
             max_line_strength = strength
@@ -34,7 +36,8 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_r
     # Priority 2: Check horizontal lines (0 degrees) if no strong vertical found
     for y_offset in range(0, height, y_step):
         strength = float(np.sum(cropped_img[y_offset, :]))
-        
+        all_strengths.append(strength)
+
         if strength > max_line_strength * 1.1 or (strength > strength_threshold and strength > max_line_strength):
             max_line_strength = strength
             best_angle = 0
@@ -62,6 +65,7 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_r
                 current_x -= delta
                 y_pos += 1
             
+            all_strengths.append(strength)
             if strength > max_line_strength * 1.2 or (strength > strength_threshold * 0.8 and strength > max_line_strength):
                 max_line_strength = strength
                 best_angle = angle
@@ -79,6 +83,7 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_r
                     current_x -= delta
                     y_pos += 1
                 
+                all_strengths.append(strength)
                 if strength > max_line_strength * 1.2 or (strength > strength_threshold * 0.8 and strength > max_line_strength):
                     max_line_strength = strength
                     best_angle = angle
@@ -87,9 +92,10 @@ def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_r
 
     # Final verification - require minimum strength
     if max_line_strength < strength_threshold * 0.5:
-        return 0.0, 0, 0, 0.0  # Return invalid result if no strong line found
+        print("No strong line found, using default values.")
+        return 90, width / 2.0, height / 2.0, 0.0  # Return invalid result if no strong line found
 
-    return best_angle, best_x_offset, best_y_offset, max_line_strength
+    return best_angle, best_x_offset, best_y_offset, max_line_strength, np.std(all_strengths)
 
 def process_contour(cnt, movement, border_x, border_y):
     full_w, full_h = Config.FRAME_SIZE
@@ -118,9 +124,9 @@ def process_contour(cnt, movement, border_x, border_y):
         return None
     
     movement_patch = np.maximum(0, movement_patch)
+    movement_patch = movement_patch / movement_patch.max()
 
     # this represents shadow, reject shadow
-    # cv2.imshow("movement_patch", ori[y:y+h, x:x+w].astype(np.uint8))
     # cv2.imshow("movement_patch", movement_patch.astype(np.uint8))
     # cv2.waitKey(0)
     # print()
@@ -129,7 +135,7 @@ def process_contour(cnt, movement, border_x, border_y):
     # print(movement_patch.sum() / np.count_nonzero(movement_patch))
     # print()
 
-    angle, x_off, y_off, _ = find_dominant_direction_jit(
+    angle, x_off, y_off, _, std = find_dominant_direction_jit(
         movement_patch, w, h,
         Config.LINE_ANGLE_STEP,
         Config.LINE_SHIFT_STEP_RATIO
@@ -150,7 +156,8 @@ def process_contour(cnt, movement, border_x, border_y):
         "area": area,
         "angle": angle,
         "world_coords": np.array((center_x - size_w/2, center_y - size_h/2)),
-        "line_start": (line_x, line_y)
+        "line_start": (line_x, line_y),
+        "std": std,
     }
 
 def process_frame(frame, bg_subtractor):
@@ -173,7 +180,7 @@ def process_frame(frame, bg_subtractor):
         Config.GAUSSIAN_BLUR_STD
     )
 
-    fg_mask = bg_subtractor.apply(blurred)
+    fg_mask = bg_subtractor.apply(blurred, learningRate=Config.BACKGROUND_LEARNING_RATE)
     bg_img = bg_subtractor.getBackgroundImage()
     if bg_img is None:
         bg_img = np.zeros_like(blurred)
@@ -216,25 +223,22 @@ def process_frame(frame, bg_subtractor):
     )
 
     objects = []
-    # with ThreadPoolExecutor(max_workers=4) as exe:
-    #     futures = [
-    #         exe.submit(process_contour, cnt, ori_movement, border_x, border_y)
-    #         for cnt in contours
-    #     ]
-    #     for f in futures:
-    #         obj = f.result()
-    #         if obj is not None:
-    #             objects.append(obj)
+    with ThreadPoolExecutor(max_workers=4) as exe:
+        futures = [
+            exe.submit(process_contour, cnt, ori_movement, border_x, border_y)
+            for cnt in contours
+        ]
+        for f in futures:
+            obj = f.result()
+            if obj is not None:
+                objects.append(obj)
 
-    for cnt in contours:
-        obj = process_contour(cnt, ori_movement, border_x, border_y)
-        if obj is not None:
-            objects.append(obj)
+    # for cnt in contours:
+    #     obj = process_contour(cnt, ori_movement, border_x, border_y)
+    #     if obj is not None:
+    #         objects.append(obj)
 
-    # the result given by process_contour is no more border_size
-    birds = [bird for bird in objects if bird is not None]
-
-    return blurred[border_y: -border_y, border_x: -border_x], birds, movement_ratio
+    return blurred[border_y: -border_y, border_x: -border_x], objects, movement_ratio
 
 
 def process_video_frame(frame, bg_subtractor, frame_counter):

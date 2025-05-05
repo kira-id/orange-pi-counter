@@ -97,6 +97,15 @@ def run(cap, camera_id, localdebug=False):
     tracks = {}
     countdowns = {}
     avg_vs = {}
+    cached_is_insect = {}
+    cached_is_suspicious = {}
+
+    def local_variable_cleanup(tid):
+        tracks.pop(tid, None)
+        countdowns.pop(tid, None)
+        # avg_vs.pop(tid, None)
+        cached_is_insect.pop(tid, None)
+        cached_is_suspicious.pop(tid, None)
 
     # prepare the data handling
     set_movement(camera_id, False)
@@ -164,6 +173,7 @@ def run(cap, camera_id, localdebug=False):
                     mov_ang = degrees(atan2(mv[1], mv[0])) % 180
                 else:
                     mov_ang = last["angle"] % 180
+                    avg_v = (0.0, 0.0)
 
                 mov_angs[tid] = mov_ang
 
@@ -173,8 +183,8 @@ def run(cap, camera_id, localdebug=False):
                     cost = calculate_object_matching_cost(
                         tracks[tid],
                         obj,
-                        avg_vs.get(tid),
-                        mov_angs.get(tid)
+                        avg_vs[tid],
+                        mov_angs[tid]
                     )
                     # print("-", tid, obj_idx, cost)
                     if cost <= Config.MAX_TRACK_COST:
@@ -198,17 +208,16 @@ def run(cap, camera_id, localdebug=False):
                     tid = str(uuid4())
                     tracks[tid] = [obj]
                     countdowns[tid] = Config.MAX_COUNTDOWN
+                    avg_vs[tid] = (0.0, 0.0)
 
             # decrement countdown for lost tracks
             for track_idx, tid in enumerate(track_ids):
                 if track_idx not in matched_tracks:
                     countdowns[tid] -= 1
                     if countdowns[tid] <= 0:
-                        del tracks[tid]
-                        del countdowns[tid]
-                        avg_vs.pop(tid, None)
+                        local_variable_cleanup(tid)
                     else:
-                        avg_v = avg_vs.get(tid)
+                        avg_v = avg_vs[tid]
                         if avg_v is not None:
                             last = {**tracks[tid][-1]}
                             last["world_coords"] += avg_v
@@ -221,17 +230,15 @@ def run(cap, camera_id, localdebug=False):
                 tid = str(uuid4())
                 tracks[tid] = [obj]
                 countdowns[tid] = Config.MAX_COUNTDOWN
-
+                avg_vs[tid] = (0.0, 0.0)
         else:
             # no detections → decrement all
             for tid in list(tracks.keys()):
                 countdowns[tid] -= 1
                 if countdowns[tid] <= 0:
-                    del tracks[tid]
-                    del countdowns[tid]
-                    avg_vs.pop(tid, None)
+                    local_variable_cleanup(tid)
                 else:
-                    avg_v = avg_vs.get(tid)
+                    avg_v = avg_vs[tid]
                     if avg_v is not None:
                         last = {**tracks[tid][-1]}
                         last["world_coords"] += avg_v
@@ -240,10 +247,14 @@ def run(cap, camera_id, localdebug=False):
 
         # counting & cleanup
         # update_counts(tracks, count_manager)
-        tracks_to_remove, tracks_history_to_reset = update_counts(tracks, count_manager)
+        tracks_to_remove, tracks_history_to_reset = update_counts(
+            tracks,
+            count_manager,
+            cached_is_insect,
+            cached_is_suspicious,
+        )
         for tid in tracks_to_remove:
-            tracks.pop(tid, None)
-            countdowns.pop(tid, None)
+            local_variable_cleanup(tid)
         for tid in tracks_history_to_reset:
             tracks[tid] = [tracks[tid][-1]]
             countdowns[tid] = Config.MAX_COUNTDOWN
@@ -260,14 +271,12 @@ def run(cap, camera_id, localdebug=False):
 
                 # Skip if completely outside frame (no clipping)
                 if x + w < 0 or y + h < 0 or x > 1.0 or y > 1.0:
-                    tracks.pop(tid, None)
-                    countdowns.pop(tid, None)
-                    avg_vs.pop(tid, None)
+                    local_variable_cleanup(tid)
 
         # store to database
         if (
-            (not count_manager.moving) or
-            (not count_manager.suspicious) or
+            count_manager.moving or
+            count_manager.suspicious or
             (time.time() - time_passed)
             >= Config.SYNC_LOCAL_DATABASE_INTERVAL
         ):
@@ -347,7 +356,7 @@ def run(cap, camera_id, localdebug=False):
     return {
         "entries": count_manager.total_entries,
         "exits": count_manager.total_exits,
-        "moving": count_manager.moving,
+        "moving": status == 1,
     }
 
 
@@ -378,8 +387,7 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         count_manager.exits = 0
 
     if count_manager.moving:
-        set_movement(camera_id, True)
-        count_manager.moving = False
+        set_movement(camera_id, False)
         status = 1
 
     if count_manager.suspicious:

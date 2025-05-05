@@ -11,13 +11,10 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     last = track_history[-1]
 
     # 1) velocity‐based prediction in normalized coords
-    if avg_v is None:
-        avg_v = np.array([0.0, 0.0])
-
     pred = last["center"] + avg_v
     pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
 
-    ang_diff = calculate_angle_distance(mov_ang or 90.0, detection["angle"])
+    ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
 
     # 3) size normalization: world_coords store normalized w,h
     w_norm, h_norm = last["size"]
@@ -45,7 +42,10 @@ def size_metric(obj):
 """
 Only remove tracks that exit
 """
-def update_counts(tracks: dict, count_manager: CountManager):
+def update_counts(
+        tracks: dict, count_manager: CountManager,
+        cached_is_insects: dict, cached_is_suspicious: dict,
+):
     """
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
     count_manager.counted_tracks: set of tids already counted.
@@ -60,9 +60,21 @@ def update_counts(tracks: dict, count_manager: CountManager):
     bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
     dir_thresh = Config.DIRECTION_THRESHOLD_RATIO
 
-    diag_px = (Config.FRAME_SIZE[0]**2 + Config.FRAME_SIZE[1]**2)**0.5
-
     for tid, history in tracks.items():
+        if cached_is_suspicious.get(tid, False) or cached_is_insects.get(tid, False):
+            # print(f"Track {tid} is already marked as suspicious or insect.")
+            continue
+
+        # detect insects
+        if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
+            # calculate the standard deviation of the last frames
+            is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
+            ratio = len(is_insects) / len(history)
+            if ratio >= Config.INSECT_HAPPENS_RATIO:
+                cached_is_insects[tid] = True
+                print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
+                continue
+
         if len(history) >= Config.SUSPICIOUS_SPEED_EVAL_FRAMES:
             recent_history = history[-Config.SUSPICIOUS_SPEED_EVAL_FRAMES:]
             
@@ -77,15 +89,17 @@ def update_counts(tracks: dict, count_manager: CountManager):
                 max_x = max(max_x, x)
                 min_y = min(min_y, y)
                 max_y = max(max_y, y)
-            
+
             # Calculate axis-aligned maximum distances
             dx = max_x - min_x
             dy = max_y - min_y
             max_dist = np.hypot(dx, dy)
+            # max_dist = np.linalg.norm(np.array([dx, dy]))
 
-            if max_dist < (Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO * diag_px):
+            if max_dist < (Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO):
+                cached_is_suspicious[tid] = True
                 count_manager.mark_suspicious()
-                print(f"Ignoring track {tid}: max axis range {max_dist:.2f} px < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO * diag_px}")
+                print(f"Ignoring track {tid}: max axis range {max_dist:.2f} px < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO}")
                 continue
 
         if len(history) < Config.MIN_TRACK_LENGTH:
@@ -110,7 +124,9 @@ def update_counts(tracks: dict, count_manager: CountManager):
         min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
         max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
 
-        # print(last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
+        # print()
+        # print(history)
+        # print(tid, last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
         #     bottom_norm - min_bottom,
         #     delta_y)
 

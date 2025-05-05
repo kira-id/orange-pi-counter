@@ -34,6 +34,11 @@ class Config:
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
 
+    # Insect detection
+    INSECT_MAX_STD = 1.0
+    INSECT_HAPPENS_RATIO = 0.4
+    INSECT_HAPPENS_MIN_FRAMES = 2 * 15  # 2 seconds at 15 fps
+
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
     DIRECTION_THRESHOLD_RATIO = 0.2       # the distance difference to allow counting
@@ -54,8 +59,8 @@ class Config:
     MOVEMENT_RATIO_THRESHOLD = 0.8
 
     # Human detection
-    SUSPICIOUS_SPEED_THRESHOLD_RATIO = 0.01
-    SUSPICIOUS_SPEED_EVAL_FRAMES = 8 * 15  # 8 seconds * 15 fps
+    SUSPICIOUS_SPEED_THRESHOLD_RATIO = 0.1
+    SUSPICIOUS_SPEED_EVAL_FRAMES = 3 * 15  # 8 seconds * 15 fps
     
     # Main loop
     RTSP_PORT = 554

@@ -2,7 +2,6 @@ import argparse
 import csv
 import os
 from pathlib import Path
-import random
 from typing import List, Dict
 
 import cv2
@@ -31,7 +30,7 @@ def mock_analyze_file(filepath: str) -> Dict:
         'filename': filepath,
         'exits': data.get('exits', -1),
         'entries': data.get('entries', -1),
-        'moving': data.get('moving', False)
+        'moving': data.get('moving', data.get('moving', False)),
     }
 
 def process_files(parent_dir: str, file_extensions: List[str]) -> List[Dict]:

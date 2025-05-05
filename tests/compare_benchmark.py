@@ -34,6 +34,10 @@ def compare_csv_results(file1: str, file2: str) -> None:
     only_in_file1 = set(dict1.keys()) - common_files
     only_in_file2 = set(dict2.keys()) - common_files
 
+    # Initialize total differences
+    total_exits_diff = 0
+    total_entries_diff = 0
+
     # Compare common files
     discrepancies = []
     for filename in sorted(common_files):
@@ -45,10 +49,15 @@ def compare_csv_results(file1: str, file2: str) -> None:
             'differences': []
         }
 
-        if res1['exits'] != res2['exits']:
+        exits_diff = abs(res1['exits'] - res2['exits'])
+        entries_diff = abs(res1['entries'] - res2['entries'])
+
+        if exits_diff > 0:
             diff['differences'].append(f"exits ({res1['exits']} vs {res2['exits']})")
-        if res1['entries'] != res2['entries']:
+            total_exits_diff += exits_diff
+        if entries_diff > 0:
             diff['differences'].append(f"entries ({res1['entries']} vs {res2['entries']})")
+            total_entries_diff += entries_diff
         if res1['moving'] != res2['moving']:
             diff['differences'].append(f"moving ({res1['moving']} vs {res2['moving']})")
 
@@ -89,6 +98,12 @@ def compare_csv_results(file1: str, file2: str) -> None:
             print(f"  - {f}")
         if len(only_in_file2) > 5:
             print(f"  ... and {len(only_in_file2)-5} more")
+
+    # Print total absolute differences
+    print("\nTotal absolute differences:")
+    print(f"Exits: {total_exits_diff}")
+    print(f"Entries: {total_entries_diff}")
+    print(f"Combined total: {total_exits_diff + total_entries_diff}")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Compare two CSV result files')
