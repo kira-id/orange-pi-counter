@@ -194,6 +194,10 @@ def process_frame(frame, bg_subtractor):
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
     movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
 
+    if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
+        # if the movement ratio is too high, we can skip the frame
+        return None, [], movement_ratio
+
     contours, _ = cv2.findContours(
         eroded,
         cv2.RETR_EXTERNAL,
