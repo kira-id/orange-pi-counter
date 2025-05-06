@@ -1,11 +1,12 @@
 from datetime import timezone, datetime, timezone
 import time
+from typing import List, Dict, Union
+
 from sqlalchemy import (
-    create_engine, MetaData, Table,
+    create_engine, MetaData, Table, Index,
     Column, Integer, DateTime, select, and_
 )
 from sqlalchemy.engine import Engine
-from typing import List, Dict, Union
 
 from orangepicounter.utils import MetricType
 from orangepicounter.config import Config
@@ -19,13 +20,14 @@ metadata = MetaData()
 
 # Table structure
 def _table_for(camera_id: str, metric: str):
-    return Table(
+    tbl = Table(
         f"{metric}_{camera_id}", metadata,
         Column("id", Integer, primary_key=True),
-        Column("time", DateTime, nullable=False),
+        Column("time", DateTime, nullable=False, index=True),  # Add index here
         Column("value", Integer, nullable=False),
         extend_existing=True
     )
+    return tbl
 
 # Insert functions, remember time is in utc!
 def insert_count(camera_id: str, metric: Union[str, MetricType], time: datetime, value: int):
@@ -146,6 +148,11 @@ def set_visualize_file(
 def get_visualize_file(camera_name: str) -> bool:
     return bool(storage.get(f"{camera_name}_visualize_file"))
 
+def delete_old_data(camera_id: str, metric: Union[str, MetricType], cutoff_time: datetime):
+    metric_str = metric.value if isinstance(metric, MetricType) else metric
+    tbl = _table_for(camera_id, metric_str)
+    with engine.begin() as conn:
+        conn.execute(tbl.delete().where(tbl.c.time < cutoff_time))
 
 # Example usage
 if __name__ == "__main__":

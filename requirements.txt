@@ -15,3 +15,5 @@ cryptography
 scapy
 
 paho-mqtt
+psutil
+schedule

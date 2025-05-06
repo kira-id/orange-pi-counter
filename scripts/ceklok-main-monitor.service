@@ -1,0 +1,28 @@
+[Unit]
+Description=Ceklok Main API
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/usr/local/cekloksmk
+
+# Declare CAM_ID once
+Environment="CAM_ID=ec:75:0c:e7:83:e7"
+Environment="PYTHONUNBUFFERED=1"
+
+# Run under a login shell so conda.sh is loaded
+ExecStart=/bin/bash -lc " \
+  source /root/miniforge3/etc/profile.d/conda.sh && \
+  conda activate base && \
+  exec python -m orangepicounter.main_monitor -c \"${CAM_ID}\" \
+"
+
+Restart=always
+RestartSec=30
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -10,7 +10,6 @@ from orangepicounter.database.local_db import (
     get_heartbeat_camera,
     init_tables,
     get_counts,
-    set_heartbeat_camera,
     set_pause,
     get_pause,
     get_movement,
