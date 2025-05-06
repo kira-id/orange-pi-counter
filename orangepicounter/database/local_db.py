@@ -4,7 +4,8 @@ from typing import List, Dict, Union
 
 from sqlalchemy import (
     create_engine, MetaData, Table, Index,
-    Column, Integer, DateTime, select, and_
+    Column, Integer, DateTime, select, and_,
+    func, extract
 )
 from sqlalchemy.engine import Engine
 
@@ -27,6 +28,8 @@ def _table_for(camera_id: str, metric: str):
         Column("value", Integer, nullable=False),
         extend_existing=True
     )
+    # Add composite index for common filters
+    Index(f'idx_{metric}_{camera_id}_time', tbl.c.time)
     return tbl
 
 # Insert functions, remember time is in utc!
@@ -59,6 +62,60 @@ def get_counts(
         )
         return [{
             "time": row.time.replace(tzinfo=timezone.utc).isoformat(), 
+            "value": row.value
+        } for row in result]
+
+def get_counts_optimized(
+    camera_id: str,
+    metric: Union[str, MetricType],
+    start_time: datetime,
+    end_time: datetime,
+    max_points: int = 1440
+) -> List[Dict]:
+    """Optimized version with dynamic aggregation and max data points"""
+    metric_str = metric.value if isinstance(metric, MetricType) else metric
+    tbl = _table_for(camera_id, metric_str)
+    
+    # Calculate optimal interval
+    total_seconds = (end_time - start_time).total_seconds()
+    interval_seconds = max(60, total_seconds / max_points)  # At least 1 minute
+    
+    # Convert to human-friendly intervals
+    if interval_seconds >= 2592000:
+        interval = "month"
+    elif interval_seconds >= 86400:
+        interval = "day"
+    elif interval_seconds >= 3600:
+        interval = "hour"
+    else:
+        interval = "minute"
+
+    with engine.connect() as conn:
+        # Use database-specific date truncation
+        if engine.dialect.name == "postgresql":
+            time_bin = func.date_trunc(interval, tbl.c.time)
+        else:  # SQLite fallback
+            fmt = "%Y-%m-%d %H:%M:00" if interval == "minute" else \
+                  "%Y-%m-%d %H:00:00" if interval == "hour" else \
+                  "%Y-%m-%d 00:00:00"
+            time_bin = func.strftime(fmt, tbl.c.time)
+
+        result = conn.execute(
+            select([
+                time_bin.label("time"),
+                func.sum(tbl.c.value).label("value")
+            ])
+            .where(and_(
+                tbl.c.time >= start_time.astimezone(timezone.utc),
+                tbl.c.time < end_time.astimezone(timezone.utc)
+            ))
+            .group_by(time_bin)
+            .order_by(time_bin)
+        )
+
+        return [{
+            "time": row.time.isoformat() if isinstance(row.time, datetime) 
+                   else datetime.fromisoformat(row.time).isoformat(),
             "value": row.value
         } for row in result]
 
