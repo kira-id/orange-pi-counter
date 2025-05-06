@@ -70,6 +70,7 @@ def update_counts(
             # calculate the standard deviation of the last frames
             is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
             ratio = len(is_insects) / len(history)
+            print(ratio)
             if ratio >= Config.INSECT_HAPPENS_RATIO:
                 cached_is_insects[tid] = True
                 print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
