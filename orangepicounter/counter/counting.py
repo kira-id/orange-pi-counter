@@ -333,7 +333,8 @@ def run(cap, camera_id, localdebug=False):
 
             # 1) after drawing your detections and tracks, but before display_frame:
             # get current timezone.utc time as string
-            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S utc")
+            # timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S utc")
+            timestamp = datetime.now(timezone.utc).strftime("%m-%d %H:%M:%S utc")
 
             # 2) now continue with your display and debug-frame logic:
             vis = display_frame(vis, count_manager.total_entries, count_manager.total_exits, timestamp)
@@ -407,6 +408,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id, localdebug=False)
+    run(cap, args.camera_id, localdebug=True)
     cap.release()
     cv2.destroyAllWindows()

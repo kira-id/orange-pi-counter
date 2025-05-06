@@ -173,31 +173,34 @@ def process_frame(frame, bg_subtractor):
         cv2.BORDER_REPLICATE
     )
 
-    blurred   = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    blurred = cv2.GaussianBlur(
-        blurred,
+    # reduce noise
+    # extended = cv2.fastNlMeansDenoising(
+    #     extended,
+    #     h=Config.FASTNL_MEANS_DENOISING_H,
+    #     templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
+    #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
+    # )
+
+    extended = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    extended = cv2.GaussianBlur(
+        extended,
         (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
         Config.GAUSSIAN_BLUR_STD
     )
 
-    fg_mask = bg_subtractor.apply(blurred, learningRate=Config.BACKGROUND_LEARNING_RATE)
+    fg_mask = bg_subtractor.apply(extended, learningRate=Config.BACKGROUND_LEARNING_RATE)
     bg_img = bg_subtractor.getBackgroundImage()
+    # bg_img = bg_img[:, :, 0]  # Get the first channel (BGR to Gray)
+
     if bg_img is None:
-        bg_img = np.zeros_like(blurred)
+        bg_img = np.zeros_like(extended)
 
     # apply the erode to filter out the motion blur
-    ori_movement = blurred.astype(np.float32) - bg_img.astype(np.float32)
+    ori_movement = extended.astype(np.float32) - bg_img.astype(np.float32)
     ori_movement[fg_mask <= 0] = 0.0
 
     movement = np.maximum(0, ori_movement)
     movement = movement.astype(np.uint8)
-
-    # blur the frame to remove noise
-    movement = cv2.GaussianBlur(
-        movement,
-        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-        Config.GAUSSIAN_BLUR_STD
-    )
 
     morph = cv2.dilate(
         movement,
@@ -207,6 +210,14 @@ def process_frame(frame, bg_subtractor):
         morph,
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
         iterations=Config.EROSION_ITERATIONS)
+
+    # blur the frame to remove noise
+    eroded = cv2.medianBlur(eroded, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    eroded = cv2.GaussianBlur(
+        eroded,
+        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+        Config.GAUSSIAN_BLUR_STD
+    )
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
@@ -219,7 +230,7 @@ def process_frame(frame, bg_subtractor):
     contours, _ = cv2.findContours(
         eroded,
         cv2.RETR_EXTERNAL,
-        cv2.CHAIN_APPROX_SIMPLE
+        cv2.RETR_TREE
     )
 
     objects = []
@@ -238,7 +249,7 @@ def process_frame(frame, bg_subtractor):
     #     if obj is not None:
     #         objects.append(obj)
 
-    return blurred[border_y: -border_y, border_x: -border_x], objects, movement_ratio
+    return extended[border_y: -border_y, border_x: -border_x], objects, movement_ratio
 
 
 def process_video_frame(frame, bg_subtractor, frame_counter):

@@ -79,7 +79,7 @@ class StreamingServer(HTTPServer):
 def main():
     parser = argparse.ArgumentParser(description='Camera streaming server')
     parser.add_argument('--camera-id', '-c', required=True, help='Camera identifier')
-    parser.add_argument('--port', type=int, default=8080, help='Streaming port (default: 8080)')
+    parser.add_argument('--port', '-p', type=int, default=8080, help='Streaming port (default: 8080)')
     args = parser.parse_args()
 
     print(f"Starting streaming server for camera {args.camera_id} on port {args.port}")

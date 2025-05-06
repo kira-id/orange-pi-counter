@@ -2,7 +2,7 @@ import cv2
 
 class Config:
     # Fixed frame dimensions
-    FRAME_SIZE = (160, 90)
+    FRAME_SIZE = (80, 45)
 
     INITIAL_SKIP_FRAMES = 5
     FRAME_COUNTER_MAX = 10_000
@@ -10,8 +10,35 @@ class Config:
     # Background subtraction parameters
     BACKGROUND_HISTORY = 3  # for 15 fps
     BACKGROUND_VAR_THRESHOLD = 5
-    BACKGROUND_LEARNING_RATE = 0.1
     BACKGROUND_DETECT_SHADOWS = False
+    BACKGROUND_LEARNING_RATE = -1
+
+    # noise reduction parameters
+    FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
+    FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
+    FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
+
+    # # ----------------------------
+    # # GSOC Background Subtraction 
+    # # (Optimized for static cameras, motion blur rejection)
+    # # ----------------------------
+    # BGS_GSOC_MC = 0                       # No motion compensation (static camera)
+    # BGS_GSOC_N_SAMPLES = 35               # More samples = better motion blur handling
+    # BGS_GSOC_REPLACE_RATE = 0.0015        # Slower model updates to ignore transient blur
+    # BGS_GSOC_PROPAGATION_RATE = 0.003     # Reduced spatial spreading of noise
+    # BGS_GSOC_HITS_THRESHOLD = 48          # Stricter foreground validation (ignore blur artifacts)
+    
+    # # Adaptive threshold adjustments
+    # BGS_GSOC_ALPHA = 0.018                # Balanced sensitivity for low-contrast motion
+    # BGS_GSOC_BETA = 0.0018                # Optimized for low-light thresholding
+    
+    # # Blinking suppression
+    # BGS_GSOC_BLINK_SUPPRESSION_DECAY = 0.25       # Stronger flicker reduction
+    # BGS_GSOC_BLINK_SUPPRESSION_MULTIPLIER = 0.03  # Aggressive false positive suppression
+    
+    # # Noise removal
+    # BGS_GSOC_NOISE_REMOVAL_BG = 0.002     # Aggressive background cleaning
+    # BGS_GSOC_NOISE_REMOVAL_FG = 0.0008    # Retain true motion while removing blur artifacts
 
     # Image processing parameters
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
@@ -30,7 +57,7 @@ class Config:
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 5.0
+    MAX_TRACK_COST = 3.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
 

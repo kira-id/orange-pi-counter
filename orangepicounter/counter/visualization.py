@@ -75,7 +75,7 @@ def draw_tracks(vis, tracks, current_ids=None):
 
         # Track ID text at center
         cv2.putText(vis, f"T{tid[:6]}", (x + w//2, y + h//2), 
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.3,
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.2,
                     Config.RECTANGLE_COLORS['tracked'], 1)
 
 
@@ -111,7 +111,7 @@ def display_frame(vis, total_entry, total_exit, timestamp, margin_px = 10):
                 f"IN: {total_entry}",
                 (margin_px, margin_px),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.3,
+                0.2,
                 Config.RECTANGLE_COLORS['current'],
                 1)
 
@@ -119,7 +119,7 @@ def display_frame(vis, total_entry, total_exit, timestamp, margin_px = 10):
                 f"OUT: {total_exit}",
                 (margin_px, margin_px * 2),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.3,
+                0.2,
                 Config.RECTANGLE_COLORS['tracked'],
                 1)
 
@@ -132,7 +132,7 @@ def display_frame(vis, total_entry, total_exit, timestamp, margin_px = 10):
                 timestamp,
                 (text_x, text_y),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.3,
+                0.2,
                 (0, 255, 255),
                 1,
                 lineType=cv2.LINE_AA)
