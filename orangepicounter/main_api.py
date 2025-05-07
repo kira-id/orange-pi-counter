@@ -7,9 +7,9 @@ import paho.mqtt.client as paho
 
 from orangepicounter.utils import MetricType
 from orangepicounter.database.local_db import (
+    get_counts_optimized,
     get_heartbeat_camera,
     init_tables,
-    get_counts,
     set_pause,
     get_pause,
     get_movement,
@@ -50,9 +50,15 @@ def _get_metric_counts(
     metric: MetricType,
     start_time: datetime,
     end_time: datetime,
+    max_points: int,
 ) -> List[Dict]:
     init_tables(camera_id)
-    return get_counts(camera_id, metric, start_time, end_time)
+    return get_counts_optimized(
+        camera_id, metric,
+        start_time,
+        end_time,
+        max_points
+    )
 
 
 def on_connect(client, userdata, flags, rc, properties=None):
@@ -144,8 +150,9 @@ def on_message(client, userdata, msg):
             data = json.loads(msg.payload)
             start_time = datetime.fromisoformat(data['start_time'])
             end_time = datetime.fromisoformat(data['end_time'])
+            max_points = int(data.get('max_points', 3600))
             metric = MetricType(action.lower())
-            counts = _get_metric_counts(camera_id, metric, start_time, end_time)
+            counts = _get_metric_counts(camera_id, metric, start_time, end_time, max_points)
             resp_topic = f"camera/{camera_id}/{action}/response"
             client.publish(resp_topic, json.dumps({
                 "data": counts,

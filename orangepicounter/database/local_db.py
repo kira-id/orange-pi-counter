@@ -1,4 +1,4 @@
-from datetime import timezone, datetime, timezone
+from datetime import timedelta, timezone, datetime, timezone
 import time
 from typing import List, Dict, Union
 
@@ -8,6 +8,7 @@ from sqlalchemy import (
     func, extract
 )
 from sqlalchemy.engine import Engine
+from tqdm import tqdm
 
 from orangepicounter.utils import MetricType
 from orangepicounter.config import Config
@@ -70,41 +71,38 @@ def get_counts_optimized(
     metric: Union[str, MetricType],
     start_time: datetime,
     end_time: datetime,
-    max_points: int = 1440
+    max_points: int = 3600
 ) -> List[Dict]:
-    """Optimized version with dynamic aggregation and max data points"""
+    """MySQL-optimized version using DATE_FORMAT for aggregation"""
     metric_str = metric.value if isinstance(metric, MetricType) else metric
     tbl = _table_for(camera_id, metric_str)
     
     # Calculate optimal interval
     total_seconds = (end_time - start_time).total_seconds()
-    interval_seconds = max(60, total_seconds / max_points)  # At least 1 minute
-    
-    # Convert to human-friendly intervals
+    interval_seconds = max(60, total_seconds / max_points)
+
+    # Choose MySQL DATE_FORMAT string
     if interval_seconds >= 2592000:
-        interval = "month"
+        mysql_fmt = "%Y-%m-01 00:00:00"
+        python_fmt = "%Y-%m-01 00:00:00"
     elif interval_seconds >= 86400:
-        interval = "day"
+        mysql_fmt = "%Y-%m-%d 00:00:00"
+        python_fmt = "%Y-%m-%d 00:00:00"
     elif interval_seconds >= 3600:
-        interval = "hour"
+        mysql_fmt = "%Y-%m-%d %H:00:00"
+        python_fmt = "%Y-%m-%d %H:00:00"
     else:
-        interval = "minute"
+        mysql_fmt = "%Y-%m-%d %H:%i:00"  # MySQL format
+        python_fmt = "%Y-%m-%d %H:%M:00"  # Python format
+
+    time_bin = func.date_format(tbl.c.time, mysql_fmt)
 
     with engine.connect() as conn:
-        # Use database-specific date truncation
-        if engine.dialect.name == "postgresql":
-            time_bin = func.date_trunc(interval, tbl.c.time)
-        else:  # SQLite fallback
-            fmt = "%Y-%m-%d %H:%M:00" if interval == "minute" else \
-                  "%Y-%m-%d %H:00:00" if interval == "hour" else \
-                  "%Y-%m-%d 00:00:00"
-            time_bin = func.strftime(fmt, tbl.c.time)
-
         result = conn.execute(
-            select([
+            select(
                 time_bin.label("time"),
                 func.sum(tbl.c.value).label("value")
-            ])
+            )
             .where(and_(
                 tbl.c.time >= start_time.astimezone(timezone.utc),
                 tbl.c.time < end_time.astimezone(timezone.utc)
@@ -113,11 +111,13 @@ def get_counts_optimized(
             .order_by(time_bin)
         )
 
-        return [{
-            "time": row.time.isoformat() if isinstance(row.time, datetime) 
-                   else datetime.fromisoformat(row.time).isoformat(),
-            "value": row.value
-        } for row in result]
+        counts = []
+        for row in result:
+            # row.time is a string like '2025-05-07 14:25:00'
+            timestamp = datetime.strptime(row.time, python_fmt).replace(tzinfo=timezone.utc).isoformat()
+            counts.append({"time": timestamp, "value": row.value})
+
+        return counts
 
 # Table initialization
 def init_tables(camera_id: str):
@@ -213,27 +213,27 @@ def delete_old_data(camera_id: str, metric: Union[str, MetricType], cutoff_time:
 
 # Example usage
 if __name__ == "__main__":
-    pass
+    # Initialize tables for a camera
+    init_tables("testcamera123")
 
-    # # Initialize tables for a camera
-    # init_tables("camera_123")
+    # Insert example data
+    now = datetime.now(timezone.utc)
+    for i in tqdm(range(60 * 60), desc="Inserting data"):
+        insert_count("testcamera123", MetricType.ENTRY, now - timedelta(seconds=i), value=2)
 
-    # # Example inserts
-    # now = datetime.now()
-    
-    # # Using MetricType enum
-    # insert_count("camera_123", MetricType.MOVING, "second", now, 15)
-    # insert_count("camera_123", MetricType.ENTRY, "second", now, 1)
-    
-    # # Using string values
-    # insert_count("camera_123", "exit", "second", now, 2)
-    # insert_count("camera_123", "suspicious", "minute", now, 0)
-    
-    # # Query example
-    # counts = get_counts("camera_123", MetricType.MOVING, "second", 
-    #                    now - timedelta(hours=1), now)
-    # print(f"Movement counts: {counts}")
+    # Query optimized counts for the past 1 hour
+    start_time = now - timedelta(hours=1)
+    end_time = now
 
-    # # Get available divisions
-    # divisions = get_available_divisions("camera_123", "entry")
-    # print(f"Available divisions for entry: {divisions}")
+    optimized_counts = get_counts_optimized(
+        camera_id="testcamera123",
+        metric=MetricType.ENTRY,
+        start_time=start_time,
+        end_time=end_time,
+        max_points=3600  # Limit to 10 points for simplicity
+    )
+
+    print("Optimized Movement Counts (aggregated):")
+    for i_entry, entry in enumerate(optimized_counts):
+        print(i_entry, entry)
+    print(start_time, end_time, len(optimized_counts))
