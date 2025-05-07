@@ -174,12 +174,12 @@ def process_frame(frame, bg_subtractor):
     )
 
     # reduce noise
-    # extended = cv2.fastNlMeansDenoising(
-    #     extended,
-    #     h=Config.FASTNL_MEANS_DENOISING_H,
-    #     templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
-    #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
-    # )
+    extended = cv2.fastNlMeansDenoising(
+        extended,
+        h=Config.FASTNL_MEANS_DENOISING_H,
+        templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
+        searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
+    )
 
     extended = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
     extended = cv2.GaussianBlur(
