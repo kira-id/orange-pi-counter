@@ -45,7 +45,7 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
     for angle in range(degree_step, 180, degree_step):
         if angle in (0, 90):
             continue  # Already checked
-        
+
         angle_rad = radians(angle)
         tangent = tan(angle_rad)
         if tangent == 0:
