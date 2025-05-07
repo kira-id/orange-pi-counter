@@ -93,6 +93,11 @@ def run(cap, camera_id, localdebug=False):
         varThreshold=Config.BACKGROUND_VAR_THRESHOLD,
         detectShadows=Config.BACKGROUND_DETECT_SHADOWS
     )
+    # bg_sub = cv2.createBackgroundSubtractorKNN(
+    #     history=Config.BACKGROUND_HISTORY,
+    #     dist2Threshold=Config.BACKGROUND_VAR_THRESHOLD,
+    #     detectShadows=Config.BACKGROUND_DETECT_SHADOWS,
+    # )
 
     tracks = {}
     countdowns = {}
@@ -408,6 +413,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id, localdebug=False)
+    run(cap, args.camera_id, localdebug=True)
     cap.release()
     cv2.destroyAllWindows()

@@ -8,8 +8,8 @@ class Config:
     FRAME_COUNTER_MAX = 10_000
 
     # Background subtraction parameters
-    BACKGROUND_HISTORY = 3  # for 15 fps
-    BACKGROUND_VAR_THRESHOLD = 12
+    BACKGROUND_HISTORY = 3
+    BACKGROUND_VAR_THRESHOLD = 5
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 

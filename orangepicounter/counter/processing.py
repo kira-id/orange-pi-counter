@@ -174,12 +174,12 @@ def process_frame(frame, bg_subtractor):
     )
 
     # reduce noise
-    extended = cv2.fastNlMeansDenoising(
-        extended,
-        h=Config.FASTNL_MEANS_DENOISING_H,
-        templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
-        searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
-    )
+    # extended = cv2.fastNlMeansDenoising(
+    #     extended,
+    #     h=Config.FASTNL_MEANS_DENOISING_H,
+    #     templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
+    #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
+    # )
 
     extended = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
     extended = cv2.GaussianBlur(
@@ -199,25 +199,25 @@ def process_frame(frame, bg_subtractor):
     ori_movement = extended.astype(np.float32) - bg_img.astype(np.float32)
     ori_movement[fg_mask <= 0] = 0.0
 
-    movement = np.maximum(0, ori_movement)
-    movement = movement.astype(np.uint8)
+    # movement = np.maximum(0, ori_movement)
+    # movement = movement.astype(np.uint8)
 
-    morph = cv2.dilate(
-        movement,
+    fg_mask = cv2.dilate(
+        fg_mask,
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
         iterations=Config.DILATION_ITERATIONS)
-    eroded  = cv2.erode(
-        morph,
+    fg_mask  = cv2.erode(
+        fg_mask,
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
         iterations=Config.EROSION_ITERATIONS)
 
-    # blur the frame to remove noise
-    eroded = cv2.medianBlur(eroded, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    eroded = cv2.GaussianBlur(
-        eroded,
-        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-        Config.GAUSSIAN_BLUR_STD
-    )
+    # # blur the frame to remove noise
+    # eroded = cv2.medianBlur(eroded, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    # eroded = cv2.GaussianBlur(
+    #     eroded,
+    #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+    #     Config.GAUSSIAN_BLUR_STD
+    # )
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
@@ -228,7 +228,7 @@ def process_frame(frame, bg_subtractor):
         return None, [], movement_ratio
 
     contours, _ = cv2.findContours(
-        eroded,
+        fg_mask,
         cv2.RETR_EXTERNAL,
         cv2.RETR_TREE
     )
