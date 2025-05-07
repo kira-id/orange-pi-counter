@@ -64,13 +64,13 @@ def update_counts(
         if cached_is_suspicious.get(tid, False) or cached_is_insects.get(tid, False):
             # print(f"Track {tid} is already marked as suspicious or insect.")
             continue
-
+        
         # detect insects
         if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
             # calculate the standard deviation of the last frames
             is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
             ratio = len(is_insects) / len(history)
-            print(ratio)
+
             if ratio >= Config.INSECT_HAPPENS_RATIO:
                 cached_is_insects[tid] = True
                 print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
@@ -120,9 +120,11 @@ def update_counts(
         # normalized bbox bottoms/tops
         y, h = last["world_coords"][1], last["size"][1]
         curr_bottom = y + h
+        curr_top = y
 
         # the world coords is the top x,y
-        min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
+        # min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
+        min_top = min_obj["world_coords"][1]
         max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
 
         # print()
@@ -134,18 +136,20 @@ def update_counts(
         # EXIT (downward)
         if is_down:
             if (bottom_norm - curr_bottom <= bp_bottom and
-                bottom_norm - min_bottom > bp_bottom and
+                bottom_norm - min_top > bp_bottom and
                 delta_y > dir_thresh):
+                # print("is_down", delta_y)
                 count_manager.exits += 1
                 count_manager.total_exits += 1
                 tracks_to_remove.append(tid)
                 continue
-
+            # pass
         # ENTRY (upward)
         elif is_up:
-            if (bottom_norm - curr_bottom > bp_bottom and
-                bottom_norm - max_bottom <= bp_bottom and
+            if (bottom_norm - curr_top >= bp_bottom and
+                bottom_norm - max_bottom < bp_bottom and
                 delta_y > dir_thresh):
+                # print("is_up", delta_y)
                 count_manager.entries += 1
                 count_manager.total_entries += 1
                 tracks_history_to_reset.append(tid)

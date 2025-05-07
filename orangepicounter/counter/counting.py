@@ -408,6 +408,6 @@ if __name__ == "__main__":
 
     # And finally, run
     cap = cv2.VideoCapture(args.filename)
-    run(cap, args.camera_id, localdebug=True)
+    run(cap, args.camera_id, localdebug=False)
     cap.release()
     cv2.destroyAllWindows()

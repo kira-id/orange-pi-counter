@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from orangepicounter.config import Config
 from orangepicounter.helpers.image import downscale_antialiased
 
-def find_dominant_direction_jit(cropped_img, width, height, degree_step, shift_ratio):
+def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio):
     max_line_strength = 0.0
     all_strengths = []
     best_angle = 0.0
@@ -135,7 +135,7 @@ def process_contour(cnt, movement, border_x, border_y):
     # print(movement_patch.sum() / np.count_nonzero(movement_patch))
     # print()
 
-    angle, x_off, y_off, _, std = find_dominant_direction_jit(
+    angle, x_off, y_off, _, std = find_dominant_direction(
         movement_patch, w, h,
         Config.LINE_ANGLE_STEP,
         Config.LINE_SHIFT_STEP_RATIO

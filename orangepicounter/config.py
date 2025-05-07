@@ -52,13 +52,13 @@ class Config:
     LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
-    MIN_CONTOUR_AREA_RATIO = 0.001
+    MIN_CONTOUR_AREA_RATIO = 0.005
     # MAX_CONTOUR_WIDTH_RATIO = 0.9
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 3.0
-    MAX_COUNTDOWN = 2
+    MAX_TRACK_COST = 4.0
+    MAX_COUNTDOWN = 1
     MIN_TRACK_LENGTH = 2
 
     # Insect detection
@@ -68,7 +68,7 @@ class Config:
 
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
-    DIRECTION_THRESHOLD_RATIO = 0.2       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO = 0.3       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.03
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
