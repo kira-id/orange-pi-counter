@@ -62,9 +62,9 @@ class Config:
     MIN_TRACK_LENGTH = 2
 
     # Insect detection
-    INSECT_MAX_STD = 1.0
-    INSECT_HAPPENS_RATIO = 0.4
-    INSECT_HAPPENS_MIN_FRAMES = 2 * 15  # 2 seconds at 15 fps
+    # INSECT_MAX_STD = 1.0
+    # INSECT_HAPPENS_RATIO = 0.4
+    # INSECT_HAPPENS_MIN_FRAMES = 2 * 15  # 2 seconds at 15 fps
 
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based

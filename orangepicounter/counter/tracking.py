@@ -44,7 +44,7 @@ Only remove tracks that exit
 """
 def update_counts(
         tracks: dict, count_manager: CountManager,
-        cached_is_insects: dict, cached_is_suspicious: dict,
+        cached_is_suspicious: dict,
 ):
     """
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
@@ -61,20 +61,20 @@ def update_counts(
     dir_thresh = Config.DIRECTION_THRESHOLD_RATIO
 
     for tid, history in tracks.items():
-        if cached_is_suspicious.get(tid, False) or cached_is_insects.get(tid, False):
+        if cached_is_suspicious.get(tid, False):
             # print(f"Track {tid} is already marked as suspicious or insect.")
             continue
-        
-        # detect insects
-        if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
-            # calculate the standard deviation of the last frames
-            is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
-            ratio = len(is_insects) / len(history)
+    
+        # # detect insects
+        # if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
+        #     # calculate the standard deviation of the last frames
+        #     is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
+        #     ratio = len(is_insects) / len(history)
 
-            if ratio >= Config.INSECT_HAPPENS_RATIO:
-                cached_is_insects[tid] = True
-                print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
-                continue
+        #     if ratio >= Config.INSECT_HAPPENS_RATIO:
+        #         cached_is_insects[tid] = True
+        #         print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
+        #         continue
 
         if len(history) >= Config.SUSPICIOUS_SPEED_EVAL_FRAMES:
             recent_history = history[-Config.SUSPICIOUS_SPEED_EVAL_FRAMES:]

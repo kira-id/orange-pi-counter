@@ -8,7 +8,6 @@ from orangepicounter.helpers.image import downscale_antialiased
 
 def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio):
     max_line_strength = 0.0
-    all_strengths = []
     best_angle = 0.0
     best_x_offset = 0
     best_y_offset = 0
@@ -24,7 +23,6 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
     # Priority 1: Check strong vertical lines (90 degrees)
     for x_offset in range(0, width, x_step):
         strength = float(np.sum(cropped_img[:, x_offset]))
-        all_strengths.append(strength)
 
         # Only update if significantly stronger than current best
         if strength > max_line_strength or (strength > strength_threshold and strength > max_line_strength):
@@ -36,7 +34,6 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
     # Priority 2: Check horizontal lines (0 degrees) if no strong vertical found
     for y_offset in range(0, height, y_step):
         strength = float(np.sum(cropped_img[y_offset, :]))
-        all_strengths.append(strength)
 
         if strength > max_line_strength * 1.1 or (strength > strength_threshold and strength > max_line_strength):
             max_line_strength = strength
@@ -65,7 +62,6 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
                 current_x -= delta
                 y_pos += 1
             
-            all_strengths.append(strength)
             if strength > max_line_strength * 1.2 or (strength > strength_threshold * 0.8 and strength > max_line_strength):
                 max_line_strength = strength
                 best_angle = angle
@@ -83,7 +79,6 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
                     current_x -= delta
                     y_pos += 1
                 
-                all_strengths.append(strength)
                 if strength > max_line_strength * 1.2 or (strength > strength_threshold * 0.8 and strength > max_line_strength):
                     max_line_strength = strength
                     best_angle = angle
@@ -95,9 +90,9 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
         print("No strong line found, using default values.")
         return 90, width / 2.0, height / 2.0, 0.0  # Return invalid result if no strong line found
 
-    return best_angle, best_x_offset, best_y_offset, max_line_strength, np.std(all_strengths)
+    return best_angle, best_x_offset, best_y_offset, max_line_strength
 
-def process_contour(cnt, movement, border_x, border_y):
+def process_contour(cnt, extended, bg_img, fg_mask, border_x, border_y):
     full_w, full_h = Config.FRAME_SIZE
     
     # Area check using ratio
@@ -118,8 +113,12 @@ def process_contour(cnt, movement, border_x, border_y):
     #     return None
 
     # Extract patches with guaranteed matching dimensions
-    movement_patch = movement[y:y+h, x:x+w].astype(np.float32)
-    
+    movement_patch = (
+        extended[y:y+h, x:x+w].astype(np.float32)
+        - bg_img[y:y+h, x:x+w].astype(np.float32)
+    )
+    movement_patch[fg_mask[y:y+h, x:x+w] == 0] = 0
+
     if movement_patch.sum() < 0.0:
         return None
     
@@ -135,7 +134,7 @@ def process_contour(cnt, movement, border_x, border_y):
     # print(movement_patch.sum() / np.count_nonzero(movement_patch))
     # print()
 
-    angle, x_off, y_off, _, std = find_dominant_direction(
+    angle, x_off, y_off, _ = find_dominant_direction(
         movement_patch, w, h,
         Config.LINE_ANGLE_STEP,
         Config.LINE_SHIFT_STEP_RATIO
@@ -157,7 +156,6 @@ def process_contour(cnt, movement, border_x, border_y):
         "angle": angle,
         "world_coords": np.array((center_x - size_w/2, center_y - size_h/2)),
         "line_start": (line_x, line_y),
-        "std": std,
     }
 
 def process_frame(frame, bg_subtractor):
@@ -195,13 +193,6 @@ def process_frame(frame, bg_subtractor):
     if bg_img is None:
         bg_img = np.zeros_like(extended)
 
-    # apply the erode to filter out the motion blur
-    ori_movement = extended.astype(np.float32) - bg_img.astype(np.float32)
-    ori_movement[fg_mask <= 0] = 0.0
-
-    # movement = np.maximum(0, ori_movement)
-    # movement = movement.astype(np.uint8)
-
     fg_mask = cv2.dilate(
         fg_mask,
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
@@ -236,7 +227,7 @@ def process_frame(frame, bg_subtractor):
     objects = []
     with ThreadPoolExecutor(max_workers=4) as exe:
         futures = [
-            exe.submit(process_contour, cnt, ori_movement, border_x, border_y)
+            exe.submit(process_contour, cnt, extended, bg_img, fg_mask, border_x, border_y)
             for cnt in contours
         ]
         for f in futures:
