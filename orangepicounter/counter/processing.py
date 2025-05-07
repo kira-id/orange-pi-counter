@@ -211,10 +211,10 @@ def process_frame(frame, bg_subtractor):
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
         iterations=Config.EROSION_ITERATIONS)
 
-    # # blur the frame to remove noise
-    # eroded = cv2.medianBlur(eroded, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    # eroded = cv2.GaussianBlur(
-    #     eroded,
+    # blur the frame to remove noise
+    # fg_mask = cv2.medianBlur(fg_mask, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    # fg_mask = cv2.GaussianBlur(
+    #     fg_mask,
     #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
     #     Config.GAUSSIAN_BLUR_STD
     # )
