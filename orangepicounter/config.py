@@ -58,8 +58,8 @@ class Config:
 
     # Tracking settings
     MAX_TRACK_COST = 4.0
-    MAX_COUNTDOWN = 1
-    MIN_TRACK_LENGTH = 2
+    MAX_COUNTDOWN = 2
+    MIN_TRACK_LENGTH = 3
 
     # Insect detection
     # INSECT_MAX_STD = 1.0
@@ -67,7 +67,7 @@ class Config:
     # INSECT_HAPPENS_MIN_FRAMES = 2 * 15  # 2 seconds at 15 fps
 
     # Counting parameters (position ratios)
-    BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
+    BORDER_PROXIMITY_BOTTOM_RATIO = 0.2   # Height-based
     DIRECTION_THRESHOLD_RATIO_EXIT = 0.2       # the distance difference to allow counting
     DIRECTION_THRESHOLD_RATIO_ENTRY = 0.2       # the distance difference to allow counting
     # Counting - Tolerances
