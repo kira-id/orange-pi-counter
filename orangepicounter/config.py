@@ -8,7 +8,7 @@ class Config:
     FRAME_COUNTER_MAX = 10_000
 
     # Background subtraction parameters
-    BACKGROUND_HISTORY = 600
+    BACKGROUND_HISTORY = 150
     BACKGROUND_VAR_THRESHOLD = 48
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
@@ -58,7 +58,7 @@ class Config:
 
     # Tracking settings
     MAX_TRACK_COST = 3.0
-    MAX_COUNTDOWN = 1
+    MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 3
 
     # Insect detection
