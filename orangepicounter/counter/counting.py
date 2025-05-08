@@ -166,39 +166,40 @@ def run(cap, camera_id, localdebug=False):
 
         # --- tracking logic ---
         # print(tracks.keys())
+
+        track_ids = list(tracks.keys())
+        mov_angs = {}
+
+        # generate predictions
+        for track_idx, tid in enumerate(track_ids):
+            track_history = tracks[tid]
+            last = track_history[-1]
+
+            if len(track_history) >= 2:
+                velocities = []
+                total_w = 0
+                N = len(track_history)
+                for i in range(1, N):
+                    prev = track_history[i-1]["center"]
+                    curr = track_history[i]["center"]
+                    dt = i
+                    velocities.append(((curr[0]-prev[0])*dt, (curr[1]-prev[1])*dt))
+                    total_w += dt
+                avg_v = (sum(v[0] for v in velocities)/(total_w + Config.EPSILON),
+                        sum(v[1] for v in velocities)/(total_w + Config.EPSILON))
+                avg_vs[tid] = avg_v
+
+                # 2) movement angle
+                mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
+                mov_ang = degrees(atan2(mv[1], mv[0])) % 180
+            else:
+                mov_ang = last["angle"] % 180
+                avg_v = (0.0, 0.0)
+
+            mov_angs[tid] = mov_ang
+
         if tracks and current_objs:
             valid_matches = []
-            track_ids = list(tracks.keys())
-            mov_angs = {}
-
-            # generate predictions
-            for track_idx, tid in enumerate(track_ids):
-                track_history = tracks[tid]
-                last = track_history[-1]
-
-                if len(track_history) >= 2:
-                    velocities = []
-                    total_w = 0
-                    N = len(track_history)
-                    for i in range(1, N):
-                        prev = track_history[i-1]["center"]
-                        curr = track_history[i]["center"]
-                        dt = i
-                        velocities.append(((curr[0]-prev[0])*dt, (curr[1]-prev[1])*dt))
-                        total_w += dt
-                    avg_v = (sum(v[0] for v in velocities)/(total_w + Config.EPSILON),
-                            sum(v[1] for v in velocities)/(total_w + Config.EPSILON))
-
-                    avg_vs[tid] = avg_v
-
-                    # 2) movement angle
-                    mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
-                    mov_ang = degrees(atan2(mv[1], mv[0])) % 180
-                else:
-                    mov_ang = last["angle"] % 180
-                    avg_v = (0.0, 0.0)
-
-                mov_angs[tid] = mov_ang
 
             # print()
             for obj_idx, obj in enumerate(current_objs):

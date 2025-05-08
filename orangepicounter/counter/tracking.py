@@ -11,7 +11,7 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     last = track_history[-1]
 
     # 1) velocity‐based prediction in normalized coords
-    pred = last["center"] + avg_v
+    pred = last["center"]
     pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
 
     ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
