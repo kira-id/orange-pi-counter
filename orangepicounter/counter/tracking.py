@@ -122,11 +122,11 @@ def update_counts(
         # normalized bbox bottoms/tops
         y, h = last["world_coords"][1], last["size"][1]
         curr_bottom = y + h
-        curr_top = y
+        # curr_top = y
 
         # the world coords is the top x,y
-        # min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
-        min_top = min_obj["world_coords"][1]
+        min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
+        # min_top = min_obj["world_coords"][1]
         max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
 
         # print()
@@ -138,7 +138,7 @@ def update_counts(
         # EXIT (downward)
         if is_down and not cached_is_exit.get(tid, False):
             if (bottom_norm - curr_bottom <= bp_bottom and
-                bottom_norm - min_top > bp_bottom and
+                bottom_norm - min_bottom > bp_bottom and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
                 # print("is_down", delta_y)
                 count_manager.exits += 1
@@ -152,7 +152,7 @@ def update_counts(
             # print(tid, bottom_norm - curr_top,
             #     bottom_norm - max_bottom,
             #     delta_y, count_manager.total_entries)
-            if (bottom_norm - curr_top >= bp_bottom and
+            if (bottom_norm - curr_bottom >= bp_bottom and
                 bottom_norm - max_bottom < bp_bottom and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
                 # print("is_up", delta_y)
