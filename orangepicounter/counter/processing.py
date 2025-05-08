@@ -179,12 +179,12 @@ def process_frame(frame, bg_subtractor):
     #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
     # )
 
-    # extended = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    # extended = cv2.GaussianBlur(
-    #     extended,
-    #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-    #     Config.GAUSSIAN_BLUR_STD
-    # )
+    extended = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    extended = cv2.GaussianBlur(
+        extended,
+        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+        Config.GAUSSIAN_BLUR_STD
+    )
 
     fg_mask = bg_subtractor.apply(extended, learningRate=Config.BACKGROUND_LEARNING_RATE)
     bg_img = bg_subtractor.getBackgroundImage()
@@ -203,12 +203,12 @@ def process_frame(frame, bg_subtractor):
         iterations=Config.EROSION_ITERATIONS)
 
     # blur the frame to remove noise
-    fg_mask = cv2.medianBlur(fg_mask, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    fg_mask = cv2.GaussianBlur(
-        fg_mask,
-        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-        Config.GAUSSIAN_BLUR_STD
-    )
+    # fg_mask = cv2.medianBlur(fg_mask, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    # fg_mask = cv2.GaussianBlur(
+    #     fg_mask,
+    #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+    #     Config.GAUSSIAN_BLUR_STD
+    # )
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
