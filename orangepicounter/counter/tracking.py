@@ -44,7 +44,7 @@ Only remove tracks that exit
 """
 def update_counts(
         tracks: dict, count_manager: CountManager,
-        cached_is_suspicious: dict,
+        cached_is_suspicious: dict, cached_is_exit: dict, cached_is_entry: dict
 ):
     """
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
@@ -58,7 +58,6 @@ def update_counts(
 
     # use the new ratio‐based thresholds directly
     bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
-    dir_thresh = Config.DIRECTION_THRESHOLD_RATIO
 
     for tid, history in tracks.items():
         if cached_is_suspicious.get(tid, False):
@@ -134,25 +133,27 @@ def update_counts(
         #     delta_y)
 
         # EXIT (downward)
-        if is_down:
+        if is_down and not cached_is_exit.get(tid, False):
             if (bottom_norm - curr_bottom <= bp_bottom and
                 bottom_norm - min_top > bp_bottom and
-                delta_y > dir_thresh):
+                delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
                 # print("is_down", delta_y)
                 count_manager.exits += 1
                 count_manager.total_exits += 1
                 tracks_to_remove.append(tid)
+                cached_is_exit[tid] = True
                 continue
             # pass
         # ENTRY (upward)
-        elif is_up:
+        elif is_up and not cached_is_entry.get(tid, False):
             if (bottom_norm - curr_top >= bp_bottom and
                 bottom_norm - max_bottom < bp_bottom and
-                delta_y > dir_thresh):
+                delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
                 # print("is_up", delta_y)
                 count_manager.entries += 1
                 count_manager.total_entries += 1
                 tracks_history_to_reset.append(tid)
+                cached_is_entry[tid] = True
                 continue
 
     return tracks_to_remove, tracks_history_to_reset

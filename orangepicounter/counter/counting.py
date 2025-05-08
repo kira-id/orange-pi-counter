@@ -118,12 +118,16 @@ def run(cap, camera_id, localdebug=False):
     countdowns = {}
     avg_vs = {}
     cached_is_suspicious = {}
+    cached_is_exit = {}
+    cached_is_entry = {}
 
     def local_variable_cleanup(tid):
         tracks.pop(tid, None)
         countdowns.pop(tid, None)
         # avg_vs.pop(tid, None)
         cached_is_suspicious.pop(tid, None)
+        cached_is_entry.pop(tid, None)
+        cached_is_exit.pop(tid, None)
 
     # prepare the data handling
     set_movement(camera_id, False)
@@ -268,7 +272,9 @@ def run(cap, camera_id, localdebug=False):
         tracks_to_remove, tracks_history_to_reset = update_counts(
             tracks,
             count_manager,
-            cached_is_suspicious,
+            cached_is_suspicious=cached_is_suspicious,
+            cached_is_entry=cached_is_entry,
+            cached_is_exit=cached_is_exit
         )
         for tid in tracks_to_remove:
             local_variable_cleanup(tid)
