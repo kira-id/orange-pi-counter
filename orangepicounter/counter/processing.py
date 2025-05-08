@@ -225,7 +225,7 @@ def process_frame(frame, bg_subtractor):
     )
 
     objects = []
-    with ThreadPoolExecutor(max_workers=4) as exe:
+    with ThreadPoolExecutor() as exe:
         futures = [
             exe.submit(process_contour, cnt, extended, bg_img, fg_mask, border_x, border_y)
             for cnt in contours
