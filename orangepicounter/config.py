@@ -2,14 +2,14 @@ import cv2
 
 class Config:
     # Fixed frame dimensions
-    FRAME_SIZE = (80, 45)
+    FRAME_SIZE = (80, 46)
 
     INITIAL_SKIP_FRAMES = 5
     FRAME_COUNTER_MAX = 10_000
 
     # Background subtraction parameters
-    BACKGROUND_HISTORY = 200
-    BACKGROUND_VAR_THRESHOLD = 20
+    BACKGROUND_HISTORY = 600
+    BACKGROUND_VAR_THRESHOLD = 48
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 
@@ -44,7 +44,7 @@ class Config:
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
     GAUSSIAN_BLUR_STD = 3
     DILATION_ITERATIONS = 1
-    EROSION_ITERATIONS = 1
+    EROSION_ITERATIONS = 2
     FRAME_EXTENSION_RATIO = 1.0/6.0
 
     # Bbox line detection parameters
