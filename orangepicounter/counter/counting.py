@@ -82,6 +82,21 @@ def parse_args():
 
     return parser.parse_args()
 
+def generate_visualization(processed_frame, current_objs, tracks, count_manager):
+    vis = cv2.cvtColor(processed_frame, cv2.COLOR_GRAY2BGR)
+    
+    draw_detections(vis, current_objs)
+    draw_tracks(vis, tracks)
+
+    # 1) after drawing your detections and tracks, but before display_frame:
+    # get current timezone.utc time as string
+    # timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S utc")
+    timestamp = datetime.now(timezone.utc).strftime("%m-%d %H:%M:%S utc")
+
+    # 2) now continue with your display and debug-frame logic:
+    vis = display_frame(vis, count_manager.total_entries, count_manager.total_exits, timestamp)
+    
+    return vis
 
 def run(cap, camera_id, localdebug=False):
     """
@@ -312,13 +327,15 @@ def run(cap, camera_id, localdebug=False):
                 file_out = cv2.VideoWriter(
                     str(file_path),  # Convert Path to string for VideoWriter
                     fourcc,
-                    10.0, 
-                    (frame.shape[1], frame.shape[0]),
+                    15.0,
+                    Config.FRAME_SIZE,
                 )
 
                 if not file_out.isOpened():
                     raise RuntimeError(f"Failed to open video writer for {camera_id}")
-            file_out.write(frame)
+            
+            vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
+            file_out.write(vis)
         else:
             if file_out is not None:
                 print(f"Stopping video recording for {camera_id}")
@@ -327,19 +344,9 @@ def run(cap, camera_id, localdebug=False):
 
         # optional viz
         if localdebug or get_shouldvisualize(camera_id):
-            # vis = downscale_antialiased(frame, Config.VISUALIZE_FRAME_SIZE)
-            vis = cv2.cvtColor(processed_frame, cv2.COLOR_GRAY2BGR)
+            # 1) generate visualization
+            vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
             
-            draw_detections(vis, current_objs)
-            draw_tracks(vis, tracks)
-
-            # 1) after drawing your detections and tracks, but before display_frame:
-            # get current timezone.utc time as string
-            # timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S utc")
-            timestamp = datetime.now(timezone.utc).strftime("%m-%d %H:%M:%S utc")
-
-            # 2) now continue with your display and debug-frame logic:
-            vis = display_frame(vis, count_manager.total_entries, count_manager.total_exits, timestamp)
             set_debugframe(camera_id, datetime.now(timezone.utc), serialize_opencv(vis))
 
             if localdebug:
@@ -355,6 +362,11 @@ def run(cap, camera_id, localdebug=False):
     print("out of counting loop. total counts:")
     print(f"- entries: {count_manager.entries}, total: {count_manager.total_entries}")
     print(f"- exits: {count_manager.exits}, total: {count_manager.total_exits}")
+
+    if file_out is not None:
+        print(f"Stopping video recording for {camera_id}")
+        file_out.release()
+        file_out = None
 
     return {
         "entries": count_manager.total_entries,

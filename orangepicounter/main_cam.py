@@ -6,7 +6,7 @@ import argparse
 
 from orangepicounter.config import Config
 from orangepicounter.counter.counting import run
-from orangepicounter.database.local_db import get_pause, set_heartbeat_camera
+from orangepicounter.database.local_db import get_pause, set_heartbeat_camera, set_visualize_file
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,12 @@ class CCTVStreamer:
         while True:
             self.cap = None
             self.current_url_index = 0
+
+            # TODO
+            set_visualize_file(
+                self.camera_name,
+                True
+            )
 
             if get_pause(self.camera_name):
                 time.sleep(1)
