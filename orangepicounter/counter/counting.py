@@ -82,7 +82,7 @@ def parse_args():
 
     return parser.parse_args()
 
-def generate_visualization(processed_frame, current_objs, tracks, count_manager):
+def generate_visualization(processed_frame, current_objs, tracks, count_manager: CountManager):
     vis = cv2.cvtColor(processed_frame, cv2.COLOR_GRAY2BGR)
     
     draw_detections(vis, current_objs)
@@ -94,6 +94,7 @@ def generate_visualization(processed_frame, current_objs, tracks, count_manager)
     timestamp = datetime.now(timezone.utc).strftime("%m-%d %H:%M:%S utc")
 
     # 2) now continue with your display and debug-frame logic:
+    # print(count_manager.total_entries)
     vis = display_frame(vis, count_manager.total_entries, count_manager.total_exits, timestamp)
     
     return vis
@@ -274,7 +275,7 @@ def run(cap, camera_id, localdebug=False):
             count_manager,
             cached_is_suspicious=cached_is_suspicious,
             cached_is_entry=cached_is_entry,
-            cached_is_exit=cached_is_exit
+            cached_is_exit=cached_is_exit,
         )
         for tid in tracks_to_remove:
             local_variable_cleanup(tid)

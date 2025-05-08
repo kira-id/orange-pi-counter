@@ -44,7 +44,7 @@ Only remove tracks that exit
 """
 def update_counts(
         tracks: dict, count_manager: CountManager,
-        cached_is_suspicious: dict, cached_is_exit: dict, cached_is_entry: dict
+        cached_is_suspicious: dict, cached_is_exit: dict, cached_is_entry: dict,
 ):
     """
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
@@ -60,7 +60,10 @@ def update_counts(
     bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
 
     for tid, history in tracks.items():
-        if cached_is_suspicious.get(tid, False):
+        if (
+            # (tid not in matched_tids) or 
+            cached_is_suspicious.get(tid, False)
+        ):
             # print(f"Track {tid} is already marked as suspicious or insect.")
             continue
     
@@ -146,6 +149,9 @@ def update_counts(
             # pass
         # ENTRY (upward)
         elif is_up and not cached_is_entry.get(tid, False):
+            # print(tid, bottom_norm - curr_top,
+            #     bottom_norm - max_bottom,
+            #     delta_y, count_manager.total_entries)
             if (bottom_norm - curr_top >= bp_bottom and
                 bottom_norm - max_bottom < bp_bottom and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
