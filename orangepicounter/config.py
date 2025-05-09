@@ -71,7 +71,7 @@ class Config:
     DIRECTION_THRESHOLD_RATIO_EXIT = 0.3       # the distance difference to allow counting
     DIRECTION_THRESHOLD_RATIO_ENTRY = 0.3       # the distance difference to allow counting
     # Counting - Tolerances
-    EXTREME_TOL = 0.1
+    EXTREME_TOL = 0.0
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
 
     MAX_HEARTBEAT_DELAY = 2.0  # seconds

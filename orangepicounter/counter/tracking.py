@@ -116,8 +116,8 @@ def update_counts(
         last = history[-1]
 
         # extreme flags
-        is_down = abs(last["center"][1] - max_obj["center"][1]) < Config.EXTREME_TOL
-        is_up   = abs(last["center"][1] - min_obj["center"][1]) < Config.EXTREME_TOL
+        is_down = abs(last["center"][1] - max_obj["center"][1]) <= Config.EXTREME_TOL
+        is_up   = abs(last["center"][1] - min_obj["center"][1]) <= Config.EXTREME_TOL
 
         # normalized bbox bottoms/tops
         y, h = last["world_coords"][1], last["size"][1]
