@@ -57,7 +57,7 @@ install_camera_service() {
     echo "--------------------------------------------------"
 }
 
-local cam_id="$1"
+cam_id="$1"
 
 # Process all services
 for service in "${valid_services[@]}"; do
