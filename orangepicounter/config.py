@@ -9,7 +9,7 @@ class Config:
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 150
-    BACKGROUND_VAR_THRESHOLD = 32
+    BACKGROUND_VAR_THRESHOLD = 48
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 
@@ -68,8 +68,8 @@ class Config:
 
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
-    DIRECTION_THRESHOLD_RATIO_EXIT = 0.2       # the distance difference to allow counting
-    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.2       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_EXIT = 0.33       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.33       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.0
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
