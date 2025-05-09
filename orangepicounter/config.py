@@ -9,14 +9,14 @@ class Config:
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 150
-    BACKGROUND_VAR_THRESHOLD = 48
+    BACKGROUND_VAR_THRESHOLD = 32
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 
     # noise reduction parameters
-    FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
-    FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
-    FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
+    # FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
+    # FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
+    # FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
 
     # # ----------------------------
     # # GSOC Background Subtraction 
@@ -52,7 +52,7 @@ class Config:
     LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
-    MIN_CONTOUR_AREA_RATIO = 0.005
+    MIN_CONTOUR_AREA_RATIO = 0.001
     # MAX_CONTOUR_WIDTH_RATIO = 0.9
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
@@ -68,8 +68,8 @@ class Config:
 
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
-    DIRECTION_THRESHOLD_RATIO_EXIT = 0.3       # the distance difference to allow counting
-    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.3       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_EXIT = 0.2       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.2       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.0
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
