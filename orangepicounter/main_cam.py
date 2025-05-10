@@ -60,11 +60,11 @@ class CCTVStreamer:
             self.cap = None
             self.current_url_index = 0
 
-            # TODO
-            set_visualize_file(
-                self.camera_name,
-                True
-            )
+            #
+            # set_visualize_file(
+            #     self.camera_name,
+            #     True
+            # )
 
             if get_pause(self.camera_name):
                 time.sleep(1)
