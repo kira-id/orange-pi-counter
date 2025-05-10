@@ -85,8 +85,25 @@ def parse_args():
 def generate_visualization(processed_frame, current_objs, tracks, count_manager: CountManager):
     vis = cv2.cvtColor(processed_frame, cv2.COLOR_GRAY2BGR)
     
+    # Create the border line
+    border = 1.0 - Config.BORDER_PROXIMITY_BOTTOM_RATIO
+    for i in np.linspace(0, 0.5, 5):
+        x = i
+        y = border - i ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
+        # cv2.line(vis, (x, 0), (x, vis.shape[0]), (255, 0, 0), 2)
+        cv2.circle(
+            vis,
+            (int((0.5 + x) * vis.shape[1]), int(y * vis.shape[0])),
+            1, (255,255,255), -1)
+        cv2.circle(
+            vis,
+            (int((0.5 - x) * vis.shape[1]), int(y * vis.shape[0])),
+            1, (255,255,255), -1)
+
     draw_detections(vis, current_objs)
     draw_tracks(vis, tracks)
+
+    # cv2.line(vis, (0, 0), (511,511), (255,0,0), 2)
 
     # 1) after drawing your detections and tracks, but before display_frame:
     # get current timezone.utc time as string
@@ -187,10 +204,13 @@ def run(cap, camera_id, localdebug=False):
                     total_w += dt
                 avg_v = (sum(v[0] for v in velocities)/(total_w + Config.EPSILON),
                         sum(v[1] for v in velocities)/(total_w + Config.EPSILON))
+                # avg_v = np.array(avg_v)
+                # avg_v = avg_v * (1.0 + 0.2 * track_history[-1]["center"][1])
+                # print((1.0 + 0.2 * track_history[-1]["center"][1]))
                 avg_vs[tid] = avg_v
 
                 # 2) movement angle
-                mv = np.array(last["center"]) - np.array(track_history[-2]["center"])
+                mv = last["center"] - track_history[-2]["center"]
                 mov_ang = degrees(atan2(mv[1], mv[0])) % 180
             else:
                 mov_ang = last["angle"] % 180
@@ -279,7 +299,9 @@ def run(cap, camera_id, localdebug=False):
             cached_is_exit=cached_is_exit,
         )
         for tid in tracks_to_remove:
-            local_variable_cleanup(tid)
+            tracks[tid] = [tracks[tid][-1]]
+            countdowns[tid] = Config.MAX_COUNTDOWN
+            # local_variable_cleanup(tid)
         for tid in tracks_history_to_reset:
             tracks[tid] = [tracks[tid][-1]]
             countdowns[tid] = Config.MAX_COUNTDOWN

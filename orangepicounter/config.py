@@ -9,7 +9,7 @@ class Config:
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 150
-    BACKGROUND_VAR_THRESHOLD = 48
+    BACKGROUND_VAR_THRESHOLD = 32
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 
@@ -44,8 +44,8 @@ class Config:
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
     GAUSSIAN_BLUR_STD = 3
     DILATION_ITERATIONS = 1
-    EROSION_ITERATIONS = 2
-    FRAME_EXTENSION_RATIO = 1.0/6.0
+    EROSION_ITERATIONS = 1
+    FRAME_EXTENSION_RATIO = 1.0/4.0
 
     # Bbox line detection parameters
     LINE_ANGLE_STEP = 30  # Degrees
@@ -68,8 +68,9 @@ class Config:
 
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.15   # Height-based
-    DIRECTION_THRESHOLD_RATIO_EXIT = 0.25       # the distance difference to allow counting
-    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.25       # the distance difference to allow counting
+    BORDER_PROXIMITY_BOTTOM_FLAT_POWER = 3
+    DIRECTION_THRESHOLD_RATIO_EXIT = 0.33       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.33       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.0
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds

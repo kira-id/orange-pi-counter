@@ -11,7 +11,7 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     last = track_history[-1]
 
     # 1) velocity‐based prediction in normalized coords
-    pred = last["center"]
+    pred = last["center"] + avg_v
     pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
 
     ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
@@ -32,11 +32,6 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     # print(pos_diff, norm_size, area_diff, ang_diff, mov_ang)
     # print(cost_pos * area_diff + ang_diff * 2.0)
     return cost_pos * area_diff + ang_diff
-
-
-def size_metric(obj):
-    w, h = obj["size"]
-    return (w + h) / 2.0
 
 
 """
@@ -122,23 +117,28 @@ def update_counts(
         # normalized bbox bottoms/tops
         y, h = last["world_coords"][1], last["size"][1]
         curr_bottom = y + h
+        # curr_center_x = last["center"][0]
         # curr_top = y
 
         # the world coords is the top x,y
         min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
         # min_top = min_obj["world_coords"][1]
         max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
-
+        max_center_x = max_obj["center"][0]
+        # min_center_x = min_obj["center"][0]
         # print()
         # print(history)
         # print(tid, last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
         #     bottom_norm - min_bottom,
         #     delta_y)
 
+        bp_change = (abs(min(1.0, max(0.0, max_center_x)) - 0.5)) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
+        bp_adapted = bottom_norm - bp_bottom - bp_change
+        
         # EXIT (downward)
         if is_down and not cached_is_exit.get(tid, False):
-            if (bottom_norm - curr_bottom <= bp_bottom and
-                bottom_norm - min_bottom > bp_bottom and
+            if (bp_adapted <= curr_bottom and
+                bp_adapted > min_bottom and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
                 # print("is_down", delta_y)
                 count_manager.exits += 1
@@ -152,8 +152,8 @@ def update_counts(
             # print(tid, bottom_norm - curr_top,
             #     bottom_norm - max_bottom,
             #     delta_y, count_manager.total_entries)
-            if (bottom_norm - curr_bottom >= bp_bottom and
-                bottom_norm - max_bottom < bp_bottom and
+            if (bp_adapted >= curr_bottom and
+                bp_adapted < max_bottom and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
                 # print("is_up", delta_y)
                 count_manager.entries += 1
