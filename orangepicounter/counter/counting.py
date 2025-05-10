@@ -142,7 +142,7 @@ def run(cap, camera_id, localdebug=False):
     def local_variable_cleanup(tid):
         tracks.pop(tid, None)
         countdowns.pop(tid, None)
-        # avg_vs.pop(tid, None)
+        avg_vs.pop(tid, None)
         cached_is_suspicious.pop(tid, None)
         cached_is_entry.pop(tid, None)
         cached_is_exit.pop(tid, None)

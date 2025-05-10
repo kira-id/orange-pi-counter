@@ -6,7 +6,7 @@ import argparse
 
 from orangepicounter.config import Config
 from orangepicounter.counter.counting import run
-from orangepicounter.database.local_db import get_pause, set_heartbeat_camera, set_visualize_file
+from orangepicounter.database.local_db import get_pause
 
 logger = logging.getLogger(__name__)
 
