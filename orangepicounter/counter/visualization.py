@@ -9,13 +9,13 @@ def draw_detections(vis, current_objs):
     orig_h, orig_w = vis.shape[:2]
     
     for obj in current_objs:
-        x = int(obj["world_coords"][0] * orig_w)
-        y = int(obj["world_coords"][1] * orig_h)
+        x = int(obj["center"][0] * orig_w)
+        y = int(obj["center"][1] * orig_h)
         w = int(obj["size"][0] * orig_w)
         h = int(obj["size"][1] * orig_h)
 
         # Draw detection rectangle
-        cv2.rectangle(vis, (x, y), (x + w, y + h), 
+        cv2.rectangle(vis, (x - w // 2, y - h // 2), (x + w // 2, y + h // 2), 
                      Config.RECTANGLE_COLORS['current'], 2)
 
         # Draw ID label
@@ -54,8 +54,8 @@ def draw_tracks(vis, tracks, current_ids=None):
         if not history or (current_ids and tid in current_ids):
             continue  # Skip if no history or already drawn as detection
             
-        coords = history[-1]["world_coords"]
         size = history[-1]["size"]
+        coords = history[-1]["center"] - size / 2.0  # Adjust for size
         x = int(coords[0] * orig_w)
         y = int(coords[1] * orig_h)
         w = int(size[0] * orig_w)

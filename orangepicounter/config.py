@@ -14,9 +14,12 @@ class Config:
     BACKGROUND_LEARNING_RATE = -1
 
     # noise reduction parameters
-    # FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
-    # FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
-    # FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
+    FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
+    FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
+    FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
+
+    CLAHE_CLIP_LIMIT = 5.0
+    CLAHE_TILE_GRID_SIZE = 8
 
     # # ----------------------------
     # # GSOC Background Subtraction 
@@ -45,11 +48,11 @@ class Config:
     GAUSSIAN_BLUR_STD = 3
     DILATION_ITERATIONS = 1
     EROSION_ITERATIONS = 1
-    FRAME_EXTENSION_RATIO = 1.0/4.0
+    FRAME_EXTENSION_RATIO = 1./6.
 
     # Bbox line detection parameters
-    LINE_ANGLE_STEP = 30  # Degrees
-    LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
+    # LINE_ANGLE_STEP = 30  # Degrees
+    # LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
     MIN_CONTOUR_AREA_RATIO = 0.001
@@ -60,6 +63,7 @@ class Config:
     MAX_TRACK_COST = 3.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 3
+    INITIAL_VELOCITY_FACTOR = 0.5
 
     # Insect detection
     # INSECT_MAX_STD = 1.0

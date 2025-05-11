@@ -51,7 +51,7 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
         if tangent == 0:
             continue
         delta = 1.0 / tangent
-        
+
         # Check from left edge
         for y_offset in range(0, height, y_step):
             strength = 0.0
@@ -92,7 +92,7 @@ def find_dominant_direction(cropped_img, width, height, degree_step, shift_ratio
 
     return best_angle, best_x_offset, best_y_offset, max_line_strength
 
-def process_contour(cnt, extended, bg_img, fg_mask, border_x, border_y):
+def process_contour(cnt, extended, bg_img, fg_mask):
     full_w, full_h = Config.FRAME_SIZE
     
     # Area check using ratio
@@ -101,8 +101,8 @@ def process_contour(cnt, extended, bg_img, fg_mask, border_x, border_y):
         return None
 
     x, y, w, h = cv2.boundingRect(cnt)
-    x0 = x - border_x
-    y0 = y - border_y
+    x0 = x
+    y0 = y
 
     # Skip if completely outside frame (no clipping)
     if x0 + w <= 0 or y0 + h <= 0 or x0 >= full_w or y0 >= full_h:
@@ -134,11 +134,11 @@ def process_contour(cnt, extended, bg_img, fg_mask, border_x, border_y):
     # print(movement_patch.sum() / np.count_nonzero(movement_patch))
     # print()
 
-    angle, x_off, y_off, _ = find_dominant_direction(
-        movement_patch, w, h,
-        Config.LINE_ANGLE_STEP,
-        Config.LINE_SHIFT_STEP_RATIO
-    )
+    # angle, x_off, y_off, _ = find_dominant_direction(
+    #     movement_patch, w, h,
+    #     Config.LINE_ANGLE_STEP,
+    #     Config.LINE_SHIFT_STEP_RATIO
+    # )
 
     # Normalized coordinates (relative to full frame)
     center_x = (x0 + w/2) / full_w
@@ -146,52 +146,83 @@ def process_contour(cnt, extended, bg_img, fg_mask, border_x, border_y):
     size_w = w / full_w
     size_h = h / full_h
 
-    line_x = (x0 + x_off) / full_w
-    line_y = (y0 + y_off) / full_h
+    # line_x = (x0 + x_off) / full_w
+    # line_y = (y0 + y_off) / full_h
 
+    epsilon = 0.01
+    
+    if center_y + size_h / 2 >= 1.0 - epsilon:
+        extension = Config.FRAME_EXTENSION_RATIO
+        if size_h + extension < size_w:
+            extension = size_w - size_h
+
+        center_y += extension / 2.0
+        size_h += extension
+    elif center_y - size_h / 2 <= 0.0 + epsilon:
+        extension = Config.FRAME_EXTENSION_RATIO
+        if size_h + extension < size_w:
+            extension = size_w - size_h
+
+        center_y -= extension / 2.0
+        size_h += extension
+
+    if center_x + size_w / 2 >= 1.0 - epsilon:
+        extension = Config.FRAME_EXTENSION_RATIO
+        if size_w + extension < size_h:
+            extension = size_h - size_w
+
+        center_x += extension / 2.0
+        size_w += extension
+    elif center_x - size_w / 2 <= 0.0 + epsilon:
+        extension = Config.FRAME_EXTENSION_RATIO
+        if size_w + extension < size_h:
+            extension = size_h - size_w
+
+        center_x -= extension / 2.0
+        size_w += extension
+        
     return {
         "center": np.array((center_x, center_y)),
-        "size": (size_w, size_h),
+        "size": np.array((size_w, size_h)),
         "area": area,
-        "angle": angle,
-        "world_coords": np.array((center_x - size_w/2, center_y - size_h/2)),
-        "line_start": (line_x, line_y),
+        # "angle": angle,
+        # "world_coords": np.array((center_x - size_w/2, center_y - size_h/2)),
+        # "line_start": (line_x, line_y),
     }
+
+
+clahe = cv2.createCLAHE(
+    clipLimit=Config.CLAHE_CLIP_LIMIT,
+    tileGridSize=(Config.CLAHE_TILE_GRID_SIZE, Config.CLAHE_TILE_GRID_SIZE)
+)
 
 def process_frame(frame, bg_subtractor):
     gray    = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     resized = downscale_antialiased(gray, Config.FRAME_SIZE)
 
-    border_x = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[0])
-    border_y = int(Config.FRAME_EXTENSION_RATIO * Config.FRAME_SIZE[1])
-
-    extended = cv2.copyMakeBorder(
+    # reduce noise
+    resized = cv2.fastNlMeansDenoising(
         resized,
-        border_y, border_y, border_x, border_x,
-        cv2.BORDER_REPLICATE
+        h=Config.FASTNL_MEANS_DENOISING_H,
+        templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
+        searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
     )
 
-    # reduce noise
-    # extended = cv2.fastNlMeansDenoising(
-    #     extended,
-    #     h=Config.FASTNL_MEANS_DENOISING_H,
-    #     templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
-    #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
-    # )
+    resized = clahe.apply(resized)
 
-    extended = cv2.medianBlur(extended, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    extended = cv2.GaussianBlur(
-        extended,
+    resized = cv2.medianBlur(resized, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    resized = cv2.GaussianBlur(
+        resized,
         (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
         Config.GAUSSIAN_BLUR_STD
     )
 
-    fg_mask = bg_subtractor.apply(extended, learningRate=Config.BACKGROUND_LEARNING_RATE)
+    fg_mask = bg_subtractor.apply(resized, learningRate=Config.BACKGROUND_LEARNING_RATE)
     bg_img = bg_subtractor.getBackgroundImage()
     # bg_img = bg_img[:, :, 0]  # Get the first channel (BGR to Gray)
 
     if bg_img is None:
-        bg_img = np.zeros_like(extended)
+        bg_img = np.zeros_like(resized)
 
     fg_mask = cv2.dilate(
         fg_mask,
@@ -211,7 +242,7 @@ def process_frame(frame, bg_subtractor):
     # )
 
     fw, fh = Config.FRAME_SIZE
-    roi     = fg_mask[border_y:border_y+fh, border_x:border_x+fw]
+    roi     = fg_mask[:fh, :fw]
     movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
 
     if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
@@ -227,20 +258,18 @@ def process_frame(frame, bg_subtractor):
     objects = []
     with ThreadPoolExecutor(max_workers=2) as exe:
         futures = [
-            exe.submit(process_contour, cnt, extended, bg_img, fg_mask, border_x, border_y)
+            exe.submit(process_contour, cnt, resized, bg_img, fg_mask)
             for cnt in contours
         ]
-        for f in futures:
-            obj = f.result()
-            if obj is not None:
-                objects.append(obj)
+        objects = [f.result() for f in futures]
+        objects = [obj for obj in objects if obj is not None]
 
     # for cnt in contours:
     #     obj = process_contour(cnt, ori_movement, border_x, border_y)
     #     if obj is not None:
     #         objects.append(obj)
 
-    return extended[border_y: -border_y, border_x: -border_x], objects, movement_ratio
+    return resized, objects, movement_ratio
 
 
 def process_video_frame(frame, bg_subtractor, frame_counter):

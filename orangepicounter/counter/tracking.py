@@ -3,7 +3,7 @@ import numpy as np
 from orangepicounter.config import Config
 from orangepicounter.utils import CountManager, calculate_angle_distance
 
-def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
+def calculate_object_matching_cost(track_history, detection, avg_v):
     """
     Both track_history[*]['center'] and detection['center'] are (x_norm, y_norm) in [0,1].
     world_coords = (x_norm, y_norm).
@@ -14,14 +14,18 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     pred = last["center"] + avg_v
     pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
 
-    ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
+    # ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
 
     # 3) size normalization: world_coords store normalized w,h
     w_norm, h_norm = last["size"]
-    if mov_ang < 45 or mov_ang > 135:
-        norm_size = w_norm + Config.EPSILON
+    # if mov_ang < 45 or mov_ang > 135:
+    #     norm_size = w_norm + Config.EPSILON
+    # else:
+    
+    if len(track_history) > 1:
+        norm_size = h_norm if abs(avg_v[1]) >= (avg_v[0]) else w_norm
     else:
-        norm_size = h_norm + Config.EPSILON
+        norm_size = h_norm
 
     # have to be multiplier to norm_size
     cost_pos = pos_diff / norm_size
@@ -31,7 +35,7 @@ def calculate_object_matching_cost(track_history, detection, avg_v, mov_ang):
     area_diff = np.sqrt(options[index] / options[1 - index])
     # print(pos_diff, norm_size, area_diff, ang_diff, mov_ang)
     # print(cost_pos * area_diff + ang_diff * 2.0)
-    return cost_pos * area_diff + ang_diff
+    return cost_pos * area_diff
 
 
 """
@@ -115,15 +119,14 @@ def update_counts(
         is_up   = abs(last["center"][1] - min_obj["center"][1]) <= Config.EXTREME_TOL
 
         # normalized bbox bottoms/tops
-        y, h = last["world_coords"][1], last["size"][1]
-        curr_bottom = y + h
+        curr_bottom = last["center"][1] + last["size"][1] / 2.0
         # curr_center_x = last["center"][0]
         # curr_top = y
 
         # the world coords is the top x,y
-        min_bottom = min_obj["world_coords"][1] + min_obj["size"][1]
+        min_bottom = min_obj["center"][1] + min_obj["size"][1] / 2.0
         # min_top = min_obj["world_coords"][1]
-        max_bottom  = max_obj["world_coords"][1] + max_obj["size"][1]
+        max_bottom  = max_obj["center"][1] + max_obj["size"][1] / 2.0
         max_center_x = max_obj["center"][0]
         # min_center_x = min_obj["center"][0]
         # print()
