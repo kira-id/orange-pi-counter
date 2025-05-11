@@ -6,9 +6,12 @@ ENTRY_POINTS=(
 )
 
 for entry in "${ENTRY_POINTS[@]}"; do
-  nuitka --standalone --enable-plugin=multiprocessing \
+  nuitka --standalone --enable-plugin=multiprocessing,no-qt \
          --include-package=orangepicounter \
          --include-package=orangepicounter.counter \
+         --include-package=orangepicounter.database \
+         --include-package=orangepicounter.helpers \
+         --include-data-dir=orangepicounter=orangepicounter \
          --output-dir=dist \
          "$entry"
 done
