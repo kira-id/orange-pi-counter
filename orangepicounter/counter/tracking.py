@@ -134,7 +134,7 @@ def update_counts(
 
         bp_change = (abs(min(1.0, max(0.0, max_center_x)) - 0.5)) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
         bp_adapted = bottom_norm - bp_bottom - bp_change
-        
+
         # EXIT (downward)
         if is_down and not cached_is_exit.get(tid, False):
             if (bp_adapted <= curr_bottom and

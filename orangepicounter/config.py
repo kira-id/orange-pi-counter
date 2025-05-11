@@ -69,8 +69,8 @@ class Config:
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.15   # Height-based
     BORDER_PROXIMITY_BOTTOM_FLAT_POWER = 3
-    DIRECTION_THRESHOLD_RATIO_EXIT = 0.33       # the distance difference to allow counting
-    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.33       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_EXIT = 0.24       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.24       # the distance difference to allow counting
     # Counting - Tolerances
     EXTREME_TOL = 0.0
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds
