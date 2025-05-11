@@ -191,24 +191,22 @@ def process_contour(cnt, extended, bg_img, fg_mask):
     }
 
 
-clahe = cv2.createCLAHE(
-    clipLimit=Config.CLAHE_CLIP_LIMIT,
-    tileGridSize=(Config.CLAHE_TILE_GRID_SIZE, Config.CLAHE_TILE_GRID_SIZE)
-)
+# clahe = cv2.createCLAHE(
+#     clipLimit=Config.CLAHE_CLIP_LIMIT,
+#     tileGridSize=(Config.CLAHE_TILE_GRID_SIZE, Config.CLAHE_TILE_GRID_SIZE)
+# )
 
 def process_frame(frame, bg_subtractor):
     gray    = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     resized = downscale_antialiased(gray, Config.FRAME_SIZE)
 
     # reduce noise
-    resized = cv2.fastNlMeansDenoising(
-        resized,
-        h=Config.FASTNL_MEANS_DENOISING_H,
-        templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
-        searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
-    )
-
-    resized = clahe.apply(resized)
+    # resized = cv2.fastNlMeansDenoising(
+    #     resized,
+    #     h=Config.FASTNL_MEANS_DENOISING_H,
+    #     templateWindowSize=Config.FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE,
+    #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
+    # )
 
     resized = cv2.medianBlur(resized, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
     resized = cv2.GaussianBlur(

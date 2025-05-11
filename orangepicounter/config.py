@@ -14,12 +14,12 @@ class Config:
     BACKGROUND_LEARNING_RATE = -1
 
     # noise reduction parameters
-    FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
-    FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
-    FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
+    # FASTNL_MEANS_DENOISING_H = 14  # Slightly stronger denoising for low-light (12-16)
+    # FASTNL_MEANS_DENOISING_TEMPLATE_WINDOW_SIZE = 7  # Preserve edges while removing noise
+    # FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE = 11  # Reduced to avoid blending motion-blurred regions
 
-    CLAHE_CLIP_LIMIT = 5.0
-    CLAHE_TILE_GRID_SIZE = 8
+    # CLAHE_CLIP_LIMIT = 5.0
+    # CLAHE_TILE_GRID_SIZE = 8
 
     # # ----------------------------
     # # GSOC Background Subtraction 
