@@ -60,7 +60,6 @@ def _get_metric_counts(
         max_points
     )
 
-
 def on_connect(client, userdata, flags, rc, properties=None):
     print(f"INFO: Connected with result code {rc}")
     camera_id = userdata['camera_id']
@@ -248,15 +247,16 @@ def main():
     viz_interval = args.viz_interval
     movement_interval = args.movement_interval
 
-    client = paho.Client(client_id=camera_id, userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)
+    client = paho.Client(userdata={'camera_id': camera_id}, protocol=paho.MQTTv5)
     client.on_connect = on_connect
 
     # Enable TLS
     client.tls_set(tls_version=paho.ssl.PROTOCOL_TLS)
     client.username_pw_set(USERNAME, PASSWORD)
-    client.connect(BROKER, PORT, KEEPALIVE)
 
     client.on_message = on_message
+
+    client.connect(BROKER, PORT, KEEPALIVE)
 
     # Start background loop for events
     client.loop_start()

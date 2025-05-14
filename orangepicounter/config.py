@@ -9,7 +9,7 @@ class Config:
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 150
-    BACKGROUND_VAR_THRESHOLD = 32
+    BACKGROUND_VAR_THRESHOLD = 16
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 
@@ -60,10 +60,10 @@ class Config:
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 3.0
+    MAX_TRACK_COST = 5.0
     MAX_COUNTDOWN = 2
-    MIN_TRACK_LENGTH = 3
-    INITIAL_VELOCITY_FACTOR = 0.5
+    MIN_TRACK_LENGTH = 2
+    INITIAL_VELOCITY_FACTOR = 0.5  # how fast to go to the center
 
     # Insect detection
     # INSECT_MAX_STD = 1.0
@@ -122,6 +122,8 @@ class Config:
     KEEPALIVE = 60
 
     EPSILON = 1e-6
+
+    MAX_INIT_COUNTS = 1000
 
 # Optimize OpenCV performance
 cv2.setUseOptimized(True)

@@ -135,7 +135,7 @@ def update_counts(
         #     bottom_norm - min_bottom,
         #     delta_y)
 
-        bp_change = (abs(min(1.0, max(0.0, max_center_x)) - 0.5)) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
+        bp_change = abs(min(1.0, max(0.0, max_center_x)) - 0.5) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
         bp_adapted = bottom_norm - bp_bottom - bp_change
 
         # EXIT (downward)

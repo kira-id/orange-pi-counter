@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 # Available service types to process
 declare -a valid_services=("ceklok-main-api" "ceklok-main-monitor" "ceklok-main-cam")
@@ -17,13 +18,29 @@ if [ $# -ne 1 ]; then
     exit 1
 fi
 
-# Install the conda
+# Install Miniforge
 wget -O Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
 bash Miniforge3.sh -b
-/root/miniforge3/bin/conda config --set auto_activate_base true
-/root/miniforge3/bin/conda init
-source ~/.bashrc
+
+# Add conda to PATH for the current script
+export PATH="/root/miniforge3/bin:$PATH"
+
+# Ensure .bashrc is sourced in future logins by updating ~/.profile
+echo "Adding .bashrc sourcing to ~/.profile..."
+cat << 'EOF' >> ~/.profile
+if [ -n "$BASH_VERSION" ]; then
+    if [ -f "$HOME/.bashrc" ]; then
+        . "$HOME/.bashrc"
+    fi
+fi
+EOF
+
 rm -f Miniforge3.sh
+
+conda init bash
+source /root/.bashrc  # Load the updated .bashrc
+source /root/miniforge3/etc/profile.d/conda.sh  # Load Conda into the current shell
+conda activate base  # Explicitly activate the base environment
 
 # install the necessaaryry packages
 sudo apt update
@@ -78,6 +95,10 @@ sudo date -s "$(wget --method=HEAD -qSO- --max-redirect=0 google.com 2>&1 | sed 
 git clone https://samkoesnadi:REDACTED_SECRET_4@github.com/ceklok-smk/orange-pi-counter
 
 pip3 install -e orange-pi-counter
+
+echo "Active Python: $(which python)"
+echo "Active Pip: $(which pip3)"
+pip3 list | grep orange-pi-counter  # Should show the installed package
 
 # Copy systemd services
 # Function to install and configure a systemd service with custom CAM_ID
@@ -142,3 +163,7 @@ if sudo crontab -l | grep -q "shutdown -r now"; then
 else
     echo "Failed to add cron job."
 fi
+
+# set timezone manually
+sudo timedatectl set-timezone Asia/Jakarta
+echo "Timezone set to Asia/Jakarta."
