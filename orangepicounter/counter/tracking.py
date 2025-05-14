@@ -121,12 +121,13 @@ def update_counts(
         # normalized bbox bottoms/tops
         curr_bottom = last["center"][1] + last["size"][1] / 2.0
         # curr_center_x = last["center"][0]
-        # curr_top = y
+        curr_top = last["center"][1] - last["size"][1] / 2.0
 
         # the world coords is the top x,y
-        min_bottom = min_obj["center"][1] + min_obj["size"][1] / 2.0
-        # min_top = min_obj["world_coords"][1]
+        # min_bottom = min_obj["center"][1] + min_obj["size"][1] / 2.0
+        min_top = min_obj["center"][1] - min_obj["size"][1] / 2.0
         max_bottom  = max_obj["center"][1] + max_obj["size"][1] / 2.0
+        max_top = max_obj["center"][1] - min_obj["size"][1] / 2.0
         max_center_x = max_obj["center"][0]
         # min_center_x = min_obj["center"][0]
         # print()
@@ -138,10 +139,14 @@ def update_counts(
         bp_change = abs(min(1.0, max(0.0, max_center_x)) - 0.5) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
         bp_adapted = bottom_norm - bp_bottom - bp_change
 
+        # print(tid,bp_adapted, curr_bottom,
+        #         bp_adapted, max_top,
+        #         delta_y, Config.DIRECTION_THRESHOLD_RATIO_ENTRY)
+
         # EXIT (downward)
         if is_down and not cached_is_exit.get(tid, False):
             if (bp_adapted <= curr_bottom and
-                bp_adapted > min_bottom and
+                bp_adapted > min_top and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
                 # print("is_down", delta_y)
                 count_manager.exits += 1
@@ -155,7 +160,7 @@ def update_counts(
             # print(tid, bottom_norm - curr_top,
             #     bottom_norm - max_bottom,
             #     delta_y, count_manager.total_entries)
-            if (bp_adapted >= curr_bottom and
+            if (bp_adapted >= curr_top and
                 bp_adapted < max_bottom and
                 delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
                 # print("is_up", delta_y)

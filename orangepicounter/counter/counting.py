@@ -426,19 +426,20 @@ def run(cap, camera_id, localdebug=False):
                 file_out = None
 
         # optional viz
-        if localdebug or get_shouldvisualize(camera_id):
+        if localdebug:
+            # 1) generate visualization
+            vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
+            # vis = cv2.resize(vis, (640, 360))  
+            cv2.imshow("vis", vis)
+            key = cv2.waitKey(0) & 0xFF
+            if key == ord('q'):
+                break
+
+        if get_shouldvisualize(camera_id):
             # 1) generate visualization
             vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
             
             set_debugframe(camera_id, datetime.now(timezone.utc), serialize_opencv(vis))
-
-            if localdebug:
-                cv2.imshow("vis", vis)
-                key = cv2.waitKey(0) & 0xFF
-                if key == ord('q'):
-                    break
-
-            # print(f"[Frame {frame_counter}] processed in {(time.time() - start_time):.3f}s")
 
     store_db_periodically(count_manager=count_manager, camera_id=camera_id)
 
