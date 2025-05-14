@@ -208,12 +208,12 @@ def process_frame(frame, bg_subtractor):
     #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
     # )
 
-    resized = cv2.medianBlur(resized, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
-    resized = cv2.GaussianBlur(
-        resized,
-        (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
-        Config.GAUSSIAN_BLUR_STD
-    )
+    # resized = cv2.medianBlur(resized, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    # resized = cv2.GaussianBlur(
+    #     resized,
+    #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,
+    #     Config.GAUSSIAN_BLUR_STD
+    # )
 
     fg_mask = bg_subtractor.apply(resized, learningRate=Config.BACKGROUND_LEARNING_RATE)
     bg_img = bg_subtractor.getBackgroundImage()
@@ -222,14 +222,14 @@ def process_frame(frame, bg_subtractor):
     if bg_img is None:
         bg_img = np.zeros_like(resized)
 
-    fg_mask = cv2.dilate(
-        fg_mask,
-        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
-        iterations=Config.DILATION_ITERATIONS)
-    fg_mask  = cv2.erode(
-        fg_mask,
-        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
-        iterations=Config.EROSION_ITERATIONS)
+    # fg_mask = cv2.dilate(
+    #     fg_mask,
+    #     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
+    #     iterations=Config.DILATION_ITERATIONS)
+    # fg_mask  = cv2.erode(
+    #     fg_mask,
+    #     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
+    #     iterations=Config.EROSION_ITERATIONS)
 
     # blur the frame to remove noise
     # fg_mask = cv2.medianBlur(fg_mask, Config.GAUSSIAN_BLUR_KERNEL_SIZE)

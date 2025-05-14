@@ -44,10 +44,10 @@ class Config:
     # BGS_GSOC_NOISE_REMOVAL_FG = 0.0008    # Retain true motion while removing blur artifacts
 
     # Image processing parameters
-    GAUSSIAN_BLUR_KERNEL_SIZE = 3
-    GAUSSIAN_BLUR_STD = 3
-    DILATION_ITERATIONS = 1
-    EROSION_ITERATIONS = 1
+    # GAUSSIAN_BLUR_KERNEL_SIZE = 3
+    # GAUSSIAN_BLUR_STD = 3
+    # DILATION_ITERATIONS = 1
+    # EROSION_ITERATIONS = 1
     FRAME_EXTENSION_RATIO = 1./6.
 
     # Bbox line detection parameters
@@ -60,7 +60,7 @@ class Config:
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 5.0
+    MAX_TRACK_COST = 4.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
     INITIAL_VELOCITY_FACTOR = 0.5  # how fast to go to the center
