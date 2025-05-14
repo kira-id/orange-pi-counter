@@ -127,7 +127,7 @@ def update_counts(
         # min_bottom = min_obj["center"][1] + min_obj["size"][1] / 2.0
         min_top = min_obj["center"][1] - min_obj["size"][1] / 2.0
         max_bottom  = max_obj["center"][1] + max_obj["size"][1] / 2.0
-        max_top = max_obj["center"][1] - min_obj["size"][1] / 2.0
+        # max_top = max_obj["center"][1] - min_obj["size"][1] / 2.0
         max_center_x = max_obj["center"][0]
         # min_center_x = min_obj["center"][0]
         # print()
@@ -142,6 +142,8 @@ def update_counts(
         # print(tid,bp_adapted, curr_bottom,
         #         bp_adapted, max_top,
         #         delta_y, Config.DIRECTION_THRESHOLD_RATIO_ENTRY)
+
+        # print(tid, cached_is_entry.get(tid, False))
 
         # EXIT (downward)
         if is_down and not cached_is_exit.get(tid, False):

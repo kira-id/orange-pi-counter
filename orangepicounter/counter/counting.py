@@ -148,15 +148,15 @@ def run(cap, camera_id, localdebug=False):
         cached_is_entry.pop(tid, None)
         cached_is_exit.pop(tid, None)
 
-    def local_variable_add(tid, obj, avg_v=None):
+    def local_variable_add(tid, obj, avg_v=None, cached_exit=False, cached_entry=False):
         tracks[tid] = [obj]
         countdowns[tid] = Config.MAX_COUNTDOWN
 
         if avg_v is not None:
             avg_vs[tid] = avg_v
         cached_is_suspicious[tid] = False
-        cached_is_entry[tid] = False
-        cached_is_exit[tid] = False
+        cached_is_entry[tid] = cached_entry
+        cached_is_exit[tid] = cached_exit
 
     # prepare the data handling
     set_movement(camera_id, False)
@@ -356,8 +356,10 @@ def run(cap, camera_id, localdebug=False):
         for tid in tracks_history_to_reset:
             obj = tracks[tid][-1]
             avg_v = avg_vs[tid]
+            cached_exit = cached_is_exit.get(tid, False)
+            cached_entry = cached_is_entry.get(tid, False)
             local_variable_cleanup(tid)
-            local_variable_add(tid, obj, avg_v)
+            local_variable_add(tid, obj, avg_v, cached_exit, cached_entry)
 
         # filter tracks if outside of frame (when more than one track)
         for tid, history in list(tracks.items()):
@@ -429,7 +431,7 @@ def run(cap, camera_id, localdebug=False):
         if localdebug:
             # 1) generate visualization
             vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
-            # vis = cv2.resize(vis, (640, 360))  
+            vis = cv2.resize(vis, (640, 360))  
             cv2.imshow("vis", vis)
             key = cv2.waitKey(0) & 0xFF
             if key == ord('q'):
