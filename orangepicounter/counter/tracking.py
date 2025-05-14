@@ -38,6 +38,128 @@ def calculate_object_matching_cost(track_history, detection, avg_v):
     return cost_pos * area_diff
 
 
+def update_counts_track(tid, history, count_manager: CountManager,
+        cached_is_suspicious: dict, cached_is_exit: dict, cached_is_entry: dict):
+    if (
+        # (tid not in matched_tids) or 
+        cached_is_suspicious.get(tid, False)
+    ):
+        # print(f"Track {tid} is already marked as suspicious or insect.")
+        return
+
+    # # detect insects
+    # if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
+    #     # calculate the standard deviation of the last frames
+    #     is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
+    #     ratio = len(is_insects) / len(history)
+
+    #     if ratio >= Config.INSECT_HAPPENS_RATIO:
+    #         cached_is_insects[tid] = True
+    #         print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
+    #         continue
+
+    # normalized frame boundaries
+    bottom_norm = 1.0
+
+    # use the new ratio‐based thresholds directly
+    bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
+
+    if len(history) >= Config.SUSPICIOUS_SPEED_EVAL_FRAMES:
+        recent_history = history[-Config.SUSPICIOUS_SPEED_EVAL_FRAMES:]
+        
+        # Initialize with first point's coordinates
+        min_x = max_x = recent_history[0]["center"][0]
+        min_y = max_y = recent_history[0]["center"][1]
+        
+        # Find extreme coordinates in O(n) time
+        for point in recent_history:
+            x, y = point["center"]
+            min_x = min(min_x, x)
+            max_x = max(max_x, x)
+            min_y = min(min_y, y)
+            max_y = max(max_y, y)
+
+        # Calculate axis-aligned maximum distances
+        dx = max_x - min_x
+        dy = max_y - min_y
+        max_dist = np.hypot(dx, dy)
+        # max_dist = np.linalg.norm(np.array([dx, dy]))
+
+        if max_dist < (Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO):
+            cached_is_suspicious[tid] = True
+            count_manager.mark_suspicious()
+            print(f"Ignoring track {tid}: max axis range {max_dist:.2f} px < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO}")
+            return
+
+    if len(history) < Config.MIN_TRACK_LENGTH:
+        return
+
+    # extremes in normalized y
+    min_obj = min(history, key=lambda o: o["center"][1])
+    max_obj = max(history, key=lambda o: o["center"][1])
+    delta_y = max_obj["center"][1] - min_obj["center"][1]
+
+    last = history[-1]
+
+    # extreme flags
+    is_down = abs(last["center"][1] - max_obj["center"][1]) <= Config.EXTREME_TOL
+    is_up   = abs(last["center"][1] - min_obj["center"][1]) <= Config.EXTREME_TOL
+
+    # normalized bbox bottoms/tops
+    curr_bottom = last["center"][1] + last["size"][1] / 2.0
+    # curr_center_x = last["center"][0]
+    curr_top = last["center"][1] - last["size"][1] / 2.0
+
+    # the world coords is the top x,y
+    # min_bottom = min_obj["center"][1] + min_obj["size"][1] / 2.0
+    min_top = min_obj["center"][1] - min_obj["size"][1] / 2.0
+    max_bottom  = max_obj["center"][1] + max_obj["size"][1] / 2.0
+    # max_top = max_obj["center"][1] - min_obj["size"][1] / 2.0
+    max_center_x = max_obj["center"][0]
+    # min_center_x = min_obj["center"][0]
+    # print()
+    # print(history)
+    # print(tid, last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
+    #     bottom_norm - min_bottom,
+    #     delta_y)
+
+    bp_change = abs(min(1.0, max(0.0, max_center_x)) - 0.5) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
+    bp_adapted = bottom_norm - bp_bottom - bp_change
+
+    # print(tid,bp_adapted, curr_bottom,
+    #         bp_adapted, max_top,
+    #         delta_y, Config.DIRECTION_THRESHOLD_RATIO_ENTRY)
+
+    # print(tid, cached_is_entry.get(tid, False))
+
+    # EXIT (downward)
+    if is_down and not cached_is_exit.get(tid, False):
+        if (bp_adapted <= curr_bottom and
+            bp_adapted > min_top and
+            delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
+            # print("is_down", delta_y)
+            count_manager.exits += 1
+            count_manager.total_exits += 1
+            cached_is_exit[tid] = True
+            return
+        # pass
+    # ENTRY (upward)
+    elif is_up and not cached_is_entry.get(tid, False):
+        # print(tid, bottom_norm - curr_top,
+        #     bottom_norm - max_bottom,
+        #     delta_y, count_manager.total_entries)
+        if (bp_adapted >= curr_top and
+            bp_adapted < max_bottom and
+            delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
+            # print("is_up", delta_y)
+            count_manager.entries += 1
+            count_manager.total_entries += 1
+            cached_is_entry[tid] = True
+            return
+        
+    return
+
+
 """
 Only remove tracks that exit
 """
@@ -49,127 +171,6 @@ def update_counts(
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
     count_manager.counted_tracks: set of tids already counted.
     """
-    tracks_to_remove = []
-    tracks_history_to_reset = []
-
-    # normalized frame boundaries
-    bottom_norm = 1.0
-
-    # use the new ratio‐based thresholds directly
-    bp_bottom = Config.BORDER_PROXIMITY_BOTTOM_RATIO
-
     for tid, history in tracks.items():
-        if (
-            # (tid not in matched_tids) or 
-            cached_is_suspicious.get(tid, False)
-        ):
-            # print(f"Track {tid} is already marked as suspicious or insect.")
-            continue
-    
-        # # detect insects
-        # if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
-        #     # calculate the standard deviation of the last frames
-        #     is_insects = [True for obj in history if obj["std"] < Config.INSECT_MAX_STD]
-        #     ratio = len(is_insects) / len(history)
-
-        #     if ratio >= Config.INSECT_HAPPENS_RATIO:
-        #         cached_is_insects[tid] = True
-        #         print(f"Track {tid} is marked as insect. {ratio:.2f} ratio >= {Config.INSECT_HAPPENS_RATIO:.2f}")
-        #         continue
-
-        if len(history) >= Config.SUSPICIOUS_SPEED_EVAL_FRAMES:
-            recent_history = history[-Config.SUSPICIOUS_SPEED_EVAL_FRAMES:]
-            
-            # Initialize with first point's coordinates
-            min_x = max_x = recent_history[0]["center"][0]
-            min_y = max_y = recent_history[0]["center"][1]
-            
-            # Find extreme coordinates in O(n) time
-            for point in recent_history:
-                x, y = point["center"]
-                min_x = min(min_x, x)
-                max_x = max(max_x, x)
-                min_y = min(min_y, y)
-                max_y = max(max_y, y)
-
-            # Calculate axis-aligned maximum distances
-            dx = max_x - min_x
-            dy = max_y - min_y
-            max_dist = np.hypot(dx, dy)
-            # max_dist = np.linalg.norm(np.array([dx, dy]))
-
-            if max_dist < (Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO):
-                cached_is_suspicious[tid] = True
-                count_manager.mark_suspicious()
-                print(f"Ignoring track {tid}: max axis range {max_dist:.2f} px < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO}")
-                continue
-
-        if len(history) < Config.MIN_TRACK_LENGTH:
-            continue
-
-        # extremes in normalized y
-        min_obj = min(history, key=lambda o: o["center"][1])
-        max_obj = max(history, key=lambda o: o["center"][1])
-        delta_y = max_obj["center"][1] - min_obj["center"][1]
-
-        last = history[-1]
-
-        # extreme flags
-        is_down = abs(last["center"][1] - max_obj["center"][1]) <= Config.EXTREME_TOL
-        is_up   = abs(last["center"][1] - min_obj["center"][1]) <= Config.EXTREME_TOL
-
-        # normalized bbox bottoms/tops
-        curr_bottom = last["center"][1] + last["size"][1] / 2.0
-        # curr_center_x = last["center"][0]
-        curr_top = last["center"][1] - last["size"][1] / 2.0
-
-        # the world coords is the top x,y
-        # min_bottom = min_obj["center"][1] + min_obj["size"][1] / 2.0
-        min_top = min_obj["center"][1] - min_obj["size"][1] / 2.0
-        max_bottom  = max_obj["center"][1] + max_obj["size"][1] / 2.0
-        # max_top = max_obj["center"][1] - min_obj["size"][1] / 2.0
-        max_center_x = max_obj["center"][0]
-        # min_center_x = min_obj["center"][0]
-        # print()
-        # print(history)
-        # print(tid, last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
-        #     bottom_norm - min_bottom,
-        #     delta_y)
-
-        bp_change = abs(min(1.0, max(0.0, max_center_x)) - 0.5) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
-        bp_adapted = bottom_norm - bp_bottom - bp_change
-
-        # print(tid,bp_adapted, curr_bottom,
-        #         bp_adapted, max_top,
-        #         delta_y, Config.DIRECTION_THRESHOLD_RATIO_ENTRY)
-
-        # print(tid, cached_is_entry.get(tid, False))
-
-        # EXIT (downward)
-        if is_down and not cached_is_exit.get(tid, False):
-            if (bp_adapted <= curr_bottom and
-                bp_adapted > min_top and
-                delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
-                # print("is_down", delta_y)
-                count_manager.exits += 1
-                count_manager.total_exits += 1
-                tracks_to_remove.append(tid)
-                cached_is_exit[tid] = True
-                continue
-            # pass
-        # ENTRY (upward)
-        elif is_up and not cached_is_entry.get(tid, False):
-            # print(tid, bottom_norm - curr_top,
-            #     bottom_norm - max_bottom,
-            #     delta_y, count_manager.total_entries)
-            if (bp_adapted >= curr_top and
-                bp_adapted < max_bottom and
-                delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
-                # print("is_up", delta_y)
-                count_manager.entries += 1
-                count_manager.total_entries += 1
-                tracks_history_to_reset.append(tid)
-                cached_is_entry[tid] = True
-                continue
-
-    return tracks_to_remove, tracks_history_to_reset
+        update_counts_track(tid, history, count_manager,
+            cached_is_suspicious, cached_is_exit, cached_is_entry)

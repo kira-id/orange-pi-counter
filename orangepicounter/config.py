@@ -63,7 +63,7 @@ class Config:
     MAX_TRACK_COST = 4.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
-    INITIAL_VELOCITY_FACTOR = 0.5  # how fast to go to the center
+    INITIAL_VELOCITY_FACTOR = 0.25  # how fast to go to the center
 
     # Insect detection
     # INSECT_MAX_STD = 1.0
@@ -71,7 +71,7 @@ class Config:
     # INSECT_HAPPENS_MIN_FRAMES = 2 * 15  # 2 seconds at 15 fps
 
     # Counting parameters (position ratios)
-    BORDER_PROXIMITY_BOTTOM_RATIO = 0.1   # Height-based
+    BORDER_PROXIMITY_BOTTOM_RATIO = 0.2   # Height-based
     BORDER_PROXIMITY_BOTTOM_FLAT_POWER = 4
     DIRECTION_THRESHOLD_RATIO_EXIT = 0.24       # the distance difference to allow counting
     DIRECTION_THRESHOLD_RATIO_ENTRY = 0.24       # the distance difference to allow counting

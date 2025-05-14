@@ -141,6 +141,8 @@ def run(cap, camera_id, localdebug=False):
     cached_is_entry = {}
 
     def local_variable_cleanup(tid):
+        # print(cached_is_entry[tid], cached_is_exit[tid])
+
         tracks.pop(tid, None)
         countdowns.pop(tid, None)
         avg_vs.pop(tid, None)
@@ -342,24 +344,27 @@ def run(cap, camera_id, localdebug=False):
 
         # counting & cleanup
         # update_counts(tracks, count_manager)
-        tracks_to_remove, tracks_history_to_reset = update_counts(
+        update_counts(
             tracks,
             count_manager,
             cached_is_suspicious=cached_is_suspicious,
             cached_is_entry=cached_is_entry,
             cached_is_exit=cached_is_exit,
         )
-        for tid in tracks_to_remove:
-            obj = tracks[tid][-1]
-            local_variable_cleanup(tid)
-            # local_variable_add(tid, obj)
-        for tid in tracks_history_to_reset:
-            obj = tracks[tid][-1]
-            avg_v = avg_vs[tid]
-            cached_exit = cached_is_exit.get(tid, False)
-            cached_entry = cached_is_entry.get(tid, False)
-            local_variable_cleanup(tid)
-            local_variable_add(tid, obj, avg_v, cached_exit, cached_entry)
+        # for tid in tracks_to_remove:
+        #     obj = tracks[tid][-1]
+        #     avg_v = avg_vs[tid]
+        #     cached_exit = cached_is_exit.get(tid, False)
+        #     cached_entry = cached_is_entry.get(tid, False)
+        #     local_variable_cleanup(tid)
+        #     local_variable_add(tid, obj, avg_v, cached_exit, cached_entry)
+        # for tid in tracks_history_to_reset:
+        #     obj = tracks[tid][-1]
+        #     avg_v = avg_vs[tid]
+        #     cached_exit = cached_is_exit.get(tid, False)
+        #     cached_entry = cached_is_entry.get(tid, False)
+        #     local_variable_cleanup(tid)
+        #     local_variable_add(tid, obj, avg_v, cached_exit, cached_entry)
 
         # filter tracks if outside of frame (when more than one track)
         for tid, history in list(tracks.items()):
