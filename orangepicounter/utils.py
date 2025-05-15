@@ -51,6 +51,22 @@ def calculate_angle_distance(angle1, angle2):
     # Return the result normalized by 90 degrees
     return min_diff / 90.0
 
+def cosine_similarity(vec1, vec2):
+    """
+    Calculate the cosine similarity between two vectors.
+    :param vec1: First vector
+    :param vec2: Second vector
+    :return: Cosine similarity value
+    """
+    dot_product = np.dot(vec1, vec2)
+    norm_a = np.linalg.norm(vec1)
+    norm_b = np.linalg.norm(vec2)
+    
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    
+    return (dot_product / (norm_a * norm_b) + 1) / 2.0
+
 def distance_to_virtual_line(point, origin, angle):
     angle_rad = radians(angle)
     return abs(

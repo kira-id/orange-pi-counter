@@ -21,28 +21,6 @@ class Config:
     # CLAHE_CLIP_LIMIT = 5.0
     # CLAHE_TILE_GRID_SIZE = 8
 
-    # # ----------------------------
-    # # GSOC Background Subtraction 
-    # # (Optimized for static cameras, motion blur rejection)
-    # # ----------------------------
-    # BGS_GSOC_MC = 0                       # No motion compensation (static camera)
-    # BGS_GSOC_N_SAMPLES = 35               # More samples = better motion blur handling
-    # BGS_GSOC_REPLACE_RATE = 0.0015        # Slower model updates to ignore transient blur
-    # BGS_GSOC_PROPAGATION_RATE = 0.003     # Reduced spatial spreading of noise
-    # BGS_GSOC_HITS_THRESHOLD = 48          # Stricter foreground validation (ignore blur artifacts)
-    
-    # # Adaptive threshold adjustments
-    # BGS_GSOC_ALPHA = 0.018                # Balanced sensitivity for low-contrast motion
-    # BGS_GSOC_BETA = 0.0018                # Optimized for low-light thresholding
-    
-    # # Blinking suppression
-    # BGS_GSOC_BLINK_SUPPRESSION_DECAY = 0.25       # Stronger flicker reduction
-    # BGS_GSOC_BLINK_SUPPRESSION_MULTIPLIER = 0.03  # Aggressive false positive suppression
-    
-    # # Noise removal
-    # BGS_GSOC_NOISE_REMOVAL_BG = 0.002     # Aggressive background cleaning
-    # BGS_GSOC_NOISE_REMOVAL_FG = 0.0008    # Retain true motion while removing blur artifacts
-
     # Image processing parameters
     # GAUSSIAN_BLUR_KERNEL_SIZE = 3
     # GAUSSIAN_BLUR_STD = 3
@@ -75,6 +53,7 @@ class Config:
     BORDER_PROXIMITY_BOTTOM_FLAT_POWER = 4
     DIRECTION_THRESHOLD_RATIO_EXIT = 0.24       # the distance difference to allow counting
     DIRECTION_THRESHOLD_RATIO_ENTRY = 0.24       # the distance difference to allow counting
+
     # Counting - Tolerances
     EXTREME_TOL = 0.0
     SYNC_LOCAL_DATABASE_INTERVAL = 1  # seconds

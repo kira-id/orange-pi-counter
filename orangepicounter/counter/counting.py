@@ -104,15 +104,11 @@ def generate_visualization(processed_frame, current_objs, tracks, count_manager:
     draw_detections(vis, current_objs)
     draw_tracks(vis, tracks)
 
-    # cv2.line(vis, (0, 0), (511,511), (255,0,0), 2)
-
     # 1) after drawing your detections and tracks, but before display_frame:
     # get current timezone.utc time as string
-    # timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S utc")
     timestamp = datetime.now(timezone.utc).strftime("%m-%d %H:%M:%S utc")
 
     # 2) now continue with your display and debug-frame logic:
-    # print(count_manager.total_entries)
     vis = display_frame(vis, count_manager.total_entries, count_manager.total_exits, timestamp)
     
     return vis
@@ -127,11 +123,6 @@ def run(cap, camera_id, localdebug=False):
         varThreshold=Config.BACKGROUND_VAR_THRESHOLD,
         detectShadows=Config.BACKGROUND_DETECT_SHADOWS
     )
-    # bg_sub = cv2.createBackgroundSubtractorKNN(
-    #     history=Config.BACKGROUND_HISTORY,
-    #     dist2Threshold=Config.BACKGROUND_VAR_THRESHOLD,
-    #     detectShadows=Config.BACKGROUND_DETECT_SHADOWS,
-    # )
 
     tracks = {}
     countdowns = {}
@@ -141,7 +132,12 @@ def run(cap, camera_id, localdebug=False):
     cached_is_entry = {}
 
     def local_variable_cleanup(tid):
-        # print(cached_is_entry[tid], cached_is_exit[tid])
+        if ((cached_is_entry[tid] is not None) and (cached_is_exit[tid] is not None)):
+            if (cached_is_entry[tid][0] > cached_is_exit[tid][0]):
+                count_manager.exits -= 1
+                count_manager.total_exits -= 1
+                count_manager.entries -= 1
+                count_manager.total_entries -= 1
 
         tracks.pop(tid, None)
         countdowns.pop(tid, None)
@@ -150,7 +146,7 @@ def run(cap, camera_id, localdebug=False):
         cached_is_entry.pop(tid, None)
         cached_is_exit.pop(tid, None)
 
-    def local_variable_add(tid, obj, avg_v=None, cached_exit=False, cached_entry=False):
+    def local_variable_add(tid, obj, avg_v=None, cached_exit=None, cached_entry=None):
         tracks[tid] = [obj]
         countdowns[tid] = Config.MAX_COUNTDOWN
 
@@ -195,155 +191,48 @@ def run(cap, camera_id, localdebug=False):
             continue
 
         # --- tracking logic ---
-        # print(tracks.keys())
-
         track_ids = list(tracks.keys())
+        valid_matches = []
 
-        # generate predictions
-        for track_idx, tid in enumerate(track_ids):
-            track_history = tracks[tid]
-            last = track_history[-1]
-            # print(f"track {tid} history: {track_history}")
-            if len(track_history) >= 2:
-                # total_w = 0
-                # N = len(track_history)
-                # last_velocity = None
-                # accelerations = []
-
-                # for i in range(1, N):
-                #     prev = track_history[i-1]["center"]
-                #     curr = track_history[i]["center"]
-                #     curr_velocity = (curr[0]-prev[0], curr[1]-prev[1])
-                    
-                #     if last_velocity is not None:
-                #         dt = 1
-                #         accelerations.append(
-                #             ((curr_velocity[0]-last_velocity[0]) * dt,
-                #             (curr_velocity[1]-last_velocity[1]) * dt)
-                #         )
-                #         # print(f"acceleration: {accelerations[-1]}")
-                #         total_w += dt
-
-                #     # print(curr_velocity, last_velocity, curr, prev)
-
-                #     last_velocity = curr_velocity
-
-                # if len(accelerations) == 0:
-                #     avg_accel = (0.0, 0.0)
-                # else:
-                #     avg_accel = (
-                #         sum(v[0] for v in accelerations)/total_w,
-                #         sum(v[1] for v in accelerations)/total_w
-                #     )
-                
-                # # depend on the position in frame
-                # # avg_v = np.array(avg_v)
-                # # avg_v = avg_v * (1.0 + 0.2 * track_history[-1]["center"][1])
-                # # print((1.0 + 0.2 * track_history[-1]["center"][1]))
-
-                # avg_vs[tid] = (
-                #     last_velocity[0] + avg_accel[0],
-                #     last_velocity[1] + avg_accel[1],
-                # )
-
-                # velocities = [
-                #     track_history[i]["center"] - track_history[i-1]["center"]
-                #     for i in range(1, len(track_history))]
-                # avg_v = np.average(velocities, axis=0)
-
-                prev = track_history[-2]["center"]
-                curr = track_history[-1]["center"]
-                avg_v = curr - prev
-                # print(f"track {tid} history: {track_history}")
-                # print("tid", tid, "avg_v", avg_v, prev, curr)
-                # avg_v = velocities[-1]
-                # print(avg_v)
-                # 2) movement angle
-                # mv = last["center"] - track_history[-2]["center"]
-                # print(f"track {tid} history: {track_history[-2]['center']} -> {last['center']}")
-                # mov_ang = (degrees(atan2(mv[1], mv[0])) % 360)
-                # print(f"track {tid} angle: {mov_ang}")
-                # print(tid, mov_ang)
-            else:
-                # mov_ang = last["angle"] % 180
-                # print(tid, mov_ang)
-
-                avg_v = avg_vs.get(tid, None)
-                if avg_v is None:
-                    distance_to_center = np.array((0.5, 0.5)) - last["center"]
-                    avg_v = distance_to_center * Config.INITIAL_VELOCITY_FACTOR
-            
-            # print("tracks", tracks[tid])
-            avg_vs[tid] = avg_v
-
-        if tracks and current_objs:
-            valid_matches = []
-
-            # print()
-            for obj_idx, obj in enumerate(current_objs):
-                for track_idx, tid in enumerate(track_ids):
-                    cost = calculate_object_matching_cost(
-                        tracks[tid],
-                        obj,
-                        avg_vs[tid],
-                    )
-                    # print("-", tid, obj_idx, cost)
-                    if cost <= Config.MAX_TRACK_COST:
-                        valid_matches.append((obj_idx, track_idx, cost))
-            valid_matches.sort(key=lambda x: x[2])
-
-            matched_objs = set()
-            matched_tracks = set()
-
-            for obj_idx, track_idx, cost in valid_matches:
-                if obj_idx not in matched_objs and track_idx not in matched_tracks:
-                    tid = track_ids[track_idx]
-                    tracks[tid].append(current_objs[obj_idx])
-                    countdowns[tid] = Config.MAX_COUNTDOWN
-                    matched_objs.add(obj_idx)
-                    matched_tracks.add(track_idx)
-
-            # new detections → new tracks
-            for obj_idx, obj in enumerate(current_objs):
-                if obj_idx not in matched_objs:
-                    tid = str(uuid4())
-                    local_variable_add(tid, obj)
-
-            # decrement countdown for lost tracks
+        # print()
+        for obj_idx, obj in enumerate(current_objs):
             for track_idx, tid in enumerate(track_ids):
-                if track_idx not in matched_tracks:
-                    countdowns[tid] -= 1
-                    if countdowns[tid] <= 0:
-                        local_variable_cleanup(tid)
-                    else:
-                        avg_v = avg_vs[tid]
-                        if avg_v is not None:
-                            last = copy.deepcopy(tracks[tid][-1])
-                            # print(f"track {tid} history: {last['center']}")
-                            last["center"] += avg_v
-                            # print(tracks[tid][-1]["center"], last["center"])
-                            tracks[tid].append(last)
+                cost = calculate_object_matching_cost(
+                    tracks[tid],
+                    obj,
+                    avg_vs[tid],
+                )
+                # print("-", tid, obj_idx, obj["center"], tracks[tid][-1]["center"], cost)
+                if cost <= Config.MAX_TRACK_COST:
+                    valid_matches.append((obj_idx, track_idx, cost))
+        valid_matches.sort(key=lambda x: x[2])
 
-        elif current_objs:
-            # no existing tracks → initialize
-            for obj in current_objs:
-                tid = str(uuid4())
-                local_variable_add(tid, obj)
-        else:
-            # no detections → decrement all
-            for tid in list(tracks.keys()):
+        matched_objs = set()
+        matched_tracks = set()
+
+        for obj_idx, track_idx, cost in valid_matches:
+            if obj_idx not in matched_objs and track_idx not in matched_tracks:
+                tid = track_ids[track_idx]
+                tracks[tid].append(current_objs[obj_idx])
+                countdowns[tid] = Config.MAX_COUNTDOWN
+                matched_objs.add(obj_idx)
+                matched_tracks.add(track_idx)
+
+        # decrement countdown for lost tracks
+        for track_idx, tid in enumerate(track_ids):
+            if track_idx not in matched_tracks:
                 countdowns[tid] -= 1
                 if countdowns[tid] <= 0:
                     local_variable_cleanup(tid)
-                else:
-                    avg_v = avg_vs[tid]
-                    if avg_v is not None:
-                        last = copy.deepcopy(tracks[tid][-1])
-                        last["center"] += avg_v
-                        tracks[tid].append(last)
+
+        # new detections → new tracks
+        for obj_idx, obj in enumerate(current_objs):
+            if obj_idx not in matched_objs:
+                tid = str(uuid4())
+                local_variable_add(tid, obj)
+                matched_tracks.add(tid)
 
         # counting & cleanup
-        # update_counts(tracks, count_manager)
         update_counts(
             tracks,
             count_manager,
@@ -366,13 +255,34 @@ def run(cap, camera_id, localdebug=False):
         #     local_variable_cleanup(tid)
         #     local_variable_add(tid, obj, avg_v, cached_exit, cached_entry)
 
-        # filter tracks if outside of frame (when more than one track)
+        # generate predictions
+        for track_idx, tid in enumerate(tracks.keys()):
+            track_history = tracks[tid]
+            last = track_history[-1]
+            if len(track_history) >= 2:
+                prev = track_history[-2]["center"]
+                curr = track_history[-1]["center"]
+                avg_v = curr - prev
+            else:
+                avg_v = avg_vs.get(tid, None)
+                if avg_v is None:
+                    distance_to_center = np.array((0.5, 0.5)) - last["center"]
+                    avg_v = distance_to_center * Config.INITIAL_VELOCITY_FACTOR
+            
+            avg_vs[tid] = avg_v
+            # print("avg_v", tid, avg_v)
+            if track_idx not in matched_tracks:
+                # update the tracks with prediction
+                last = copy.deepcopy(tracks[tid][-1])
+                last["center"] += avg_v
+                tracks[tid].append(last)
+
+        # IMPORTANT: filter tracks if prediction outside of frame (when more than MIN_TRACK_LENGTH)
         for tid, history in list(tracks.items()):
-            if len(history) > 1:
-                coords = history[-1]["center"]
-                size = history[-1]["size"]
-                w = size[0]
-                h = size[1]
+            if len(history) > Config.MIN_TRACK_LENGTH:
+                coords = history[-1]["center"] + avg_vs[tid]
+                w, h = history[-1]["size"]
+
                 x = coords[0] - w / 2.0
                 y = coords[1] - h / 2.0
 
@@ -445,7 +355,6 @@ def run(cap, camera_id, localdebug=False):
         if get_shouldvisualize(camera_id):
             # 1) generate visualization
             vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
-            
             set_debugframe(camera_id, datetime.now(timezone.utc), serialize_opencv(vis))
 
     store_db_periodically(count_manager=count_manager, camera_id=camera_id)
@@ -474,7 +383,7 @@ The situation in which it happens is when the camera is moving
 def store_db_periodically(count_manager: CountManager, camera_id: str):
     status = 0
 
-    if count_manager.entries > 0:
+    if count_manager.entries != 0:
         insert_count(
             camera_id,
             MetricType.ENTRY,
@@ -483,7 +392,7 @@ def store_db_periodically(count_manager: CountManager, camera_id: str):
         )
         count_manager.entries = 0
 
-    if count_manager.exits > 0:
+    if count_manager.exits != 0:
         insert_count(
             camera_id,
             MetricType.EXIT,

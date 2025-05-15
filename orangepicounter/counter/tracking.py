@@ -1,7 +1,8 @@
-# tracking.py
+import time
+
 import numpy as np
 from orangepicounter.config import Config
-from orangepicounter.utils import CountManager, calculate_angle_distance
+from orangepicounter.utils import CountManager
 
 def calculate_object_matching_cost(track_history, detection, avg_v):
     """
@@ -12,7 +13,7 @@ def calculate_object_matching_cost(track_history, detection, avg_v):
 
     # 1) velocity‐based prediction in normalized coords
     pred = last["center"] + avg_v
-    pos_diff = np.linalg.norm(np.array(pred) - np.array(detection["center"]))
+    normed_pos_diff = np.linalg.norm(detection["center"] - pred)
 
     # ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
 
@@ -28,13 +29,12 @@ def calculate_object_matching_cost(track_history, detection, avg_v):
         norm_size = h_norm
 
     # have to be multiplier to norm_size
-    cost_pos = pos_diff / norm_size
+    cost_pos = normed_pos_diff / norm_size
 
     options = [last["area"], detection["area"]]
     index = np.argmax(options)
     area_diff = np.sqrt(options[index] / options[1 - index])
-    # print(pos_diff, norm_size, area_diff, ang_diff, mov_ang)
-    # print(cost_pos * area_diff + ang_diff * 2.0)
+
     return cost_pos * area_diff
 
 
@@ -97,13 +97,12 @@ def update_counts_track(tid, history, count_manager: CountManager,
     # extremes in normalized y
     min_obj = min(history, key=lambda o: o["center"][1])
     max_obj = max(history, key=lambda o: o["center"][1])
-    delta_y = max_obj["center"][1] - min_obj["center"][1]
 
     last = history[-1]
 
     # extreme flags
-    is_down = abs(last["center"][1] - max_obj["center"][1]) <= Config.EXTREME_TOL
-    is_up   = abs(last["center"][1] - min_obj["center"][1]) <= Config.EXTREME_TOL
+    is_down = last["center"][1] > min_obj["center"][1]
+    is_up   = last["center"][1] < max_obj["center"][1]
 
     # normalized bbox bottoms/tops
     curr_bottom = last["center"][1] + last["size"][1] / 2.0
@@ -116,45 +115,33 @@ def update_counts_track(tid, history, count_manager: CountManager,
     max_bottom  = max_obj["center"][1] + max_obj["size"][1] / 2.0
     # max_top = max_obj["center"][1] - min_obj["size"][1] / 2.0
     max_center_x = max_obj["center"][0]
-    # min_center_x = min_obj["center"][0]
-    # print()
-    # print(history)
-    # print(tid, last["center"][1], max_obj["center"][1], bottom_norm - curr_bottom,
-    #     bottom_norm - min_bottom,
-    #     delta_y)
 
     bp_change = abs(min(1.0, max(0.0, max_center_x)) - 0.5) ** Config.BORDER_PROXIMITY_BOTTOM_FLAT_POWER
     bp_adapted = bottom_norm - bp_bottom - bp_change
 
-    # print(tid,bp_adapted, curr_bottom,
-    #         bp_adapted, max_top,
-    #         delta_y, Config.DIRECTION_THRESHOLD_RATIO_ENTRY)
-
-    # print(tid, cached_is_entry.get(tid, False))
-
     # EXIT (downward)
-    if is_down and not cached_is_exit.get(tid, False):
+    if is_down and not (cached_is_exit.get(tid, None) is not None):
+        delta_y = abs(last["center"][1] - min_obj["center"][1])
         if (bp_adapted <= curr_bottom and
             bp_adapted > min_top and
-            delta_y > Config.DIRECTION_THRESHOLD_RATIO_EXIT):
-            # print("is_down", delta_y)
+            delta_y >= Config.DIRECTION_THRESHOLD_RATIO_EXIT):
             count_manager.exits += 1
             count_manager.total_exits += 1
-            cached_is_exit[tid] = True
+            cached_is_exit[tid] = (time.time(), True)
             return
         # pass
     # ENTRY (upward)
-    elif is_up and not cached_is_entry.get(tid, False):
-        # print(tid, bottom_norm - curr_top,
-        #     bottom_norm - max_bottom,
-        #     delta_y, count_manager.total_entries)
+    elif is_up and not (cached_is_entry.get(tid, None) is not None):
+        delta_y = abs(last["center"][1] - max_obj["center"][1])
+        # print((bp_adapted, curr_top ,
+        #         bp_adapted, max_bottom ,
+        #         delta_y, Config.DIRECTION_THRESHOLD_RATIO_ENTRY))
         if (bp_adapted >= curr_top and
             bp_adapted < max_bottom and
-            delta_y > Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
-            # print("is_up", delta_y)
+            delta_y >= Config.DIRECTION_THRESHOLD_RATIO_ENTRY):
             count_manager.entries += 1
             count_manager.total_entries += 1
-            cached_is_entry[tid] = True
+            cached_is_entry[tid] = (time.time(), True)
             return
         
     return

@@ -117,13 +117,15 @@ def process_contour(cnt, extended, bg_img, fg_mask):
         extended[y:y+h, x:x+w].astype(np.float32)
         - bg_img[y:y+h, x:x+w].astype(np.float32)
     )
+    movement_patch = movement_patch
     movement_patch[fg_mask[y:y+h, x:x+w] == 0] = 0
 
     if movement_patch.sum() < 0.0:
+        # print(movement_patch.sum())
         return None
     
-    movement_patch = np.maximum(0, movement_patch)
-    movement_patch = movement_patch / movement_patch.max()
+    # movement_patch = np.maximum(0, movement_patch)
+    # movement_patch = movement_patch / movement_patch.max()
 
     # this represents shadow, reject shadow
     # cv2.imshow("movement_patch", movement_patch.astype(np.uint8))
