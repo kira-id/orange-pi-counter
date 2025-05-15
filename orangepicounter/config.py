@@ -21,8 +21,14 @@ class Config:
     # CLAHE_CLIP_LIMIT = 5.0
     # CLAHE_TILE_GRID_SIZE = 8
 
+    # Initial change
+    AVG_V_INIT_TARGET_BORDER = 0.75
+    INITIAL_VELOCITY_FACTOR = 0.25  # how fast to go to the center
+    INITIAL_DSIZE_FROM_UP = (0.1, 0.2)
+    INITIAL_DSIZE_FROM_DOWN = (-0.1, -0.2)
+
     # Image processing parameters
-    # GAUSSIAN_BLUR_KERNEL_SIZE = 3
+    GAUSSIAN_BLUR_KERNEL_SIZE = 3
     # GAUSSIAN_BLUR_STD = 3
     # DILATION_ITERATIONS = 1
     # EROSION_ITERATIONS = 1
@@ -41,7 +47,6 @@ class Config:
     MAX_TRACK_COST = 4.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
-    INITIAL_VELOCITY_FACTOR = 0.25  # how fast to go to the center
 
     # Insect detection
     # INSECT_MAX_STD = 1.0

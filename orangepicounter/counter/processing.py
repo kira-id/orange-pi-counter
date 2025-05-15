@@ -210,7 +210,7 @@ def process_frame(frame, bg_subtractor):
     #     searchWindowSize=Config.FASTNL_MEANS_DENOISING_SEARCH_WINDOW_SIZE,
     # )
 
-    # resized = cv2.medianBlur(resized, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
+    resized = cv2.medianBlur(resized, Config.GAUSSIAN_BLUR_KERNEL_SIZE)
     # resized = cv2.GaussianBlur(
     #     resized,
     #     (Config.GAUSSIAN_BLUR_KERNEL_SIZE,)*2,

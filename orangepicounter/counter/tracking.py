@@ -2,23 +2,32 @@ import time
 
 import numpy as np
 from orangepicounter.config import Config
-from orangepicounter.utils import CountManager
+from orangepicounter.utils import CountManager, cosine_similarity
 
-def calculate_object_matching_cost(track_history, detection, avg_v):
+def calculate_object_matching_cost(track_history, detection, avg_v, avg_dsize):
     """
     Both track_history[*]['center'] and detection['center'] are (x_norm, y_norm) in [0,1].
     world_coords = (x_norm, y_norm).
     """
     last = track_history[-1]
+    pred = last["center"] + avg_v
+
+    # Directional check based on avg_v
+    if not np.all(avg_v == 0):  # Check if avg_v is non-zero
+        displacement = detection["center"] - (last["center"])
+        dot_product = np.dot(displacement, avg_v)
+        # print(detection["center"], (last["center"]), avg_v, dot_product)
+        if dot_product < 0:
+            # Apply a large penalty if detection is not in the viewing area
+            return 1000
 
     # 1) velocity‐based prediction in normalized coords
-    pred = last["center"] + avg_v
     normed_pos_diff = np.linalg.norm(detection["center"] - pred)
 
     # ang_diff = calculate_angle_distance(mov_ang, detection["angle"])
 
     # 3) size normalization: world_coords store normalized w,h
-    w_norm, h_norm = last["size"]
+    w_norm, h_norm = last["size"] * avg_dsize
     # if mov_ang < 45 or mov_ang > 135:
     #     norm_size = w_norm + Config.EPSILON
     # else:
@@ -31,11 +40,14 @@ def calculate_object_matching_cost(track_history, detection, avg_v):
     # have to be multiplier to norm_size
     cost_pos = normed_pos_diff / norm_size
 
-    options = [last["area"], detection["area"]]
+    options = [last["area"] * avg_dsize[0] * avg_dsize[1], detection["area"]]
     index = np.argmax(options)
-    area_diff = np.sqrt(options[index] / options[1 - index])
+    area_diff = (options[index] / options[1 - index]) ** 0.5
 
-    return cost_pos * area_diff
+    # Calculate total cost
+    cost = cost_pos * area_diff
+
+    return cost
 
 
 def update_counts_track(tid, history, count_manager: CountManager,
