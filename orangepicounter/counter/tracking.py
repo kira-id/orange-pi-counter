@@ -2,7 +2,7 @@ import time
 
 import numpy as np
 from orangepicounter.config import Config
-from orangepicounter.utils import CountManager, cosine_similarity
+from orangepicounter.utils import CountManager
 
 def calculate_object_matching_cost(track_history, detection, avg_v, avg_dsize):
     """

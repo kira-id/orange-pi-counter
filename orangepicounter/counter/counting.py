@@ -271,21 +271,29 @@ def run(cap, camera_id, localdebug=False):
                 avg_dsize = track_history[-1]["size"] / track_history[-2]["size"]
             else:
                 avg_v = np.zeros(2, dtype=np.float32)
+                T = Config.AVG_V_INIT_TARGET_BORDER
+                y_center = last["center"][1]
 
-                # when the object starts from up, then dsize for y is growing larger, if from down, then shrinking
-                if last["center"][1] < Config.AVG_V_INIT_TARGET_BORDER:
-                    # from up
-                    dist = Config.AVG_V_INIT_TARGET_BORDER - last["center"][1]
-                    avg_v[1] = Config.INITIAL_VELOCITY_FACTOR * dist
-                    avg_dsize = np.array(Config.INITIAL_DSIZE_FROM_UP, dtype=np.float32) * np.abs(dist) / Config.AVG_V_INIT_TARGET_BORDER + np.ones(2, dtype=np.float32)
-                    # print("avg_dsize", avg_dsize, "oy")
+                # Determine target border and size coefficients based on vertical position
+                if y_center < T:
+                    target = T
+                    dsize_coeff = Config.INITIAL_DSIZE_FROM_UP
                 else:
-                    dist = (1. - Config.AVG_V_INIT_TARGET_BORDER) - last["center"][1]
-                    avg_v[1] = Config.INITIAL_VELOCITY_FACTOR * dist
-                    avg_dsize = np.array(Config.INITIAL_DSIZE_FROM_DOWN, dtype=np.float32) * np.abs(dist) / Config.AVG_V_INIT_TARGET_BORDER + np.ones(2, dtype=np.float32)
-                    # print("avg_dsize", avg_dsize, "ey")
+                    target = 1.0 - T
+                    dsize_coeff = Config.INITIAL_DSIZE_FROM_DOWN
+
+                # Calculate vertical dynamics
+                dist = target - y_center
+                abs_dist = abs(dist)
+
+                # Set velocity and size change parameters
+                avg_v[1] = Config.INITIAL_VELOCITY_FACTOR * dist
+                avg_dsize = (np.array(dsize_coeff, dtype=np.float32) * (abs_dist / T) 
+                            + np.ones(2, dtype=np.float32))
+                    
             avg_vs[tid] = avg_v
             avg_dsizes[tid] = avg_dsize
+
             # print("avg_v", tid, avg_v)
             # if track_idx not in matched_tracks:
             #     # update the tracks with prediction
@@ -359,7 +367,7 @@ def run(cap, camera_id, localdebug=False):
                 file_out = None
 
         # optional viz
-        if localdebug and (len(current_objs) > 0):
+        if localdebug:
             # 1) generate visualization
             vis = generate_visualization(processed_frame, current_objs, tracks, count_manager)
             vis = cv2.resize(vis, (640, 360))  
