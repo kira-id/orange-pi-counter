@@ -13,8 +13,8 @@ def calculate_object_matching_cost(track_history, detection, avg_v, avg_dsize):
     pred = last["center"] + avg_v
 
     # Directional check based on avg_v
-    if not np.all(avg_v == 0):  # Check if avg_v is non-zero
-        displacement = detection["center"] - (last["center"])
+    if not np.all(avg_v == 0) and len(track_history) > 1:  # Check if avg_v is non-zero
+        displacement = detection["center"] - last["center"]
         dot_product = np.dot(displacement, avg_v)
         # print(detection["center"], (last["center"]), avg_v, dot_product)
         if dot_product < 0:

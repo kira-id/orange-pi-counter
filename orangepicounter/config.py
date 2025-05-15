@@ -22,10 +22,10 @@ class Config:
     # CLAHE_TILE_GRID_SIZE = 8
 
     # Initial change
-    AVG_V_INIT_TARGET_BORDER = 0.75
+    AVG_V_INIT_TARGET_BORDER = 0.6
     INITIAL_VELOCITY_FACTOR = 0.25  # how fast to go to the center
-    INITIAL_DSIZE_FROM_UP = (0.1, 0.2)
-    INITIAL_DSIZE_FROM_DOWN = (-0.1, -0.2)
+    INITIAL_DSIZE_FROM_UP = (0.3, 0.3)
+    INITIAL_DSIZE_FROM_DOWN = (-0.3, -0.3)
 
     # Image processing parameters
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
@@ -44,7 +44,7 @@ class Config:
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 4.0
+    MAX_TRACK_COST = 5.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
 

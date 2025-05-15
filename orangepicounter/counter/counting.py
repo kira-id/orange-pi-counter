@@ -284,7 +284,7 @@ def run(cap, camera_id, localdebug=False):
 
                 # Calculate vertical dynamics
                 dist = target - y_center
-                abs_dist = abs(dist)
+                abs_dist = np.abs(dist)
 
                 # Set velocity and size change parameters
                 avg_v[1] = Config.INITIAL_VELOCITY_FACTOR * dist
