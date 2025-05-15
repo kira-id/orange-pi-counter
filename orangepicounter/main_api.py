@@ -68,7 +68,6 @@ def on_connect(client, userdata, flags, rc, properties=None):
     client.subscribe(f"camera/{camera_id}/pause", qos=0)
     client.subscribe(f"camera/{camera_id}/visualize", qos=0)
 
-
 def on_message(client, userdata, msg):
     topic_parts = msg.topic.split('/')
     if len(topic_parts) < 3:
@@ -129,6 +128,7 @@ def on_message(client, userdata, msg):
         try:
             data = json.loads(msg.payload)
             current_heartbeat = (time.time() - get_heartbeat_camera(camera_id)) <= Config.MAX_HEARTBEAT_DELAY
+            print(current_heartbeat)
             resp_topic = f"camera/{camera_id}/get_cameraalive/response"
             client.publish(resp_topic, json.dumps({
                 "cameraalive": current_heartbeat,
@@ -163,7 +163,6 @@ def on_message(client, userdata, msg):
             client.publish(err_topic, json.dumps({"error": str(e), "correlation": data.get('correlation'),}), qos=0)
     else:
         print(f"WARNING: Unknown action: {action}")
-
 
 def publish_events_loop(client, camera_id: str,
                         movement_interval: float = 1.0,
