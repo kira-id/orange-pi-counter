@@ -1,9 +1,6 @@
-#!/usr/bin/env python3
 import argparse
-import copy
 from datetime import timezone, datetime
 import json
-from math import atan2, degrees
 from pathlib import Path
 import time
 from uuid import uuid4
@@ -127,6 +124,7 @@ def run(cap, camera_id, localdebug=False):
     tracks = {}
     countdowns = {}
     avg_vs = {}
+    avg_dsizes = {}
     cached_is_suspicious = {}
     cached_is_exit = {}
     cached_is_entry = {}
@@ -142,16 +140,21 @@ def run(cap, camera_id, localdebug=False):
         tracks.pop(tid, None)
         countdowns.pop(tid, None)
         avg_vs.pop(tid, None)
+        avg_dsizes.pop(tid, None)
         cached_is_suspicious.pop(tid, None)
         cached_is_entry.pop(tid, None)
         cached_is_exit.pop(tid, None)
 
-    def local_variable_add(tid, obj, avg_v=None, cached_exit=None, cached_entry=None):
+    def local_variable_add(tid, obj, avg_v=None, cached_exit=None, cached_entry=None, avg_dsize=None):
         tracks[tid] = [obj]
         countdowns[tid] = Config.MAX_COUNTDOWN
 
         if avg_v is not None:
             avg_vs[tid] = avg_v
+        
+        if avg_dsize is not None:
+            avg_dsizes[tid] = avg_dsize
+
         cached_is_suspicious[tid] = False
         cached_is_entry[tid] = cached_entry
         cached_is_exit[tid] = cached_exit
@@ -176,15 +179,15 @@ def run(cap, camera_id, localdebug=False):
         if not ret:
             break
 
-        frame_counter = (frame_counter + 1) % Config.FRAME_COUNTER_MAX
-
         processed_frame, current_objs, movement_ratio = process_video_frame(
             frame, bg_sub, frame_counter
         )
 
         # skip initial frames & camera‑move frames
         if frame_counter < Config.INITIAL_SKIP_FRAMES:
+            frame_counter = (frame_counter + 1) % Config.FRAME_COUNTER_MAX
             continue
+
         if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
             count_manager.mark_camera_movement()
             print(f"[Frame {frame_counter}] camera moving (ratio={movement_ratio:.3f})")
@@ -201,8 +204,9 @@ def run(cap, camera_id, localdebug=False):
                     tracks[tid],
                     obj,
                     avg_vs[tid],
+                    avg_dsizes[tid],
                 )
-                # print("-", tid, obj_idx, obj["center"], tracks[tid][-1]["center"], cost)
+                # print("-", tid, obj_idx, obj["center"], tracks[tid][-1]["center"], avg_vs[tid], cost)
                 if cost <= Config.MAX_TRACK_COST:
                     valid_matches.append((obj_idx, track_idx, cost))
         valid_matches.sort(key=lambda x: x[2])
@@ -230,7 +234,7 @@ def run(cap, camera_id, localdebug=False):
             if obj_idx not in matched_objs:
                 tid = str(uuid4())
                 local_variable_add(tid, obj)
-                matched_tracks.add(tid)
+                # matched_tracks.add(tid)
 
         # counting & cleanup
         update_counts(
@@ -263,24 +267,44 @@ def run(cap, camera_id, localdebug=False):
                 prev = track_history[-2]["center"]
                 curr = track_history[-1]["center"]
                 avg_v = curr - prev
+
+                avg_dsize = track_history[-1]["size"] / track_history[-2]["size"]
             else:
-                avg_v = avg_vs.get(tid, None)
-                if avg_v is None:
-                    distance_to_center = np.array((0.5, 0.5)) - last["center"]
-                    avg_v = distance_to_center * Config.INITIAL_VELOCITY_FACTOR
-            
+                avg_v = np.zeros(2, dtype=np.float32)
+                T = Config.AVG_V_INIT_TARGET_BORDER
+                y_center = last["center"][1]
+
+                # Determine target border and size coefficients based on vertical position
+                if y_center < T:
+                    target = T
+                    dsize_coeff = Config.INITIAL_DSIZE_FROM_UP
+                else:
+                    target = 1.0 - T
+                    dsize_coeff = Config.INITIAL_DSIZE_FROM_DOWN
+
+                # Calculate vertical dynamics
+                dist = target - y_center
+                abs_dist = abs(dist)
+
+                # Set velocity and size change parameters
+                avg_v[1] = Config.INITIAL_VELOCITY_FACTOR * dist
+                avg_dsize = (np.array(dsize_coeff, dtype=np.float32) * (abs_dist / T) 
+                            + np.ones(2, dtype=np.float32))
+                    
             avg_vs[tid] = avg_v
+            avg_dsizes[tid] = avg_dsize
+
             # print("avg_v", tid, avg_v)
-            if track_idx not in matched_tracks:
-                # update the tracks with prediction
-                last = copy.deepcopy(tracks[tid][-1])
-                last["center"] += avg_v
-                tracks[tid].append(last)
+            # if track_idx not in matched_tracks:
+            #     # update the tracks with prediction
+            #     last = copy.deepcopy(tracks[tid][-1])
+            #     last["center"] += avg_v
+            #     tracks[tid].append(last)
 
         # IMPORTANT: filter tracks if prediction outside of frame (when more than MIN_TRACK_LENGTH)
         for tid, history in list(tracks.items()):
             if len(history) > Config.MIN_TRACK_LENGTH:
-                coords = history[-1]["center"] + avg_vs[tid]
+                coords = history[-1]["center"]
                 w, h = history[-1]["size"]
 
                 x = coords[0] - w / 2.0
