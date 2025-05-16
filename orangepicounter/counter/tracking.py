@@ -40,8 +40,9 @@ def calculate_object_matching_cost(track_history, detection, avg_v, avg_dsize):
     # have to be multiplier to norm_size
     cost_pos = normed_pos_diff / norm_size
 
-    options = [last["area"] * avg_dsize[0] * avg_dsize[1], detection["area"]]
+    options = [last["area_ori"] * avg_dsize[0] * avg_dsize[1], detection["area_ori"]]
     index = np.argmax(options)
+    # print(options[index], options[1 - index])
     area_diff = (options[index] / options[1 - index]) ** 0.5
 
     # Calculate total cost

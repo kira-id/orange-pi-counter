@@ -4,7 +4,7 @@ class Config:
     # Fixed frame dimensions
     FRAME_SIZE = (80, 46)
 
-    INITIAL_SKIP_FRAMES = 5
+    INITIAL_SKIP_FRAMES = 2
     FRAME_COUNTER_MAX = 10_000
 
     # Background subtraction parameters
@@ -39,12 +39,12 @@ class Config:
     # LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
-    MIN_CONTOUR_AREA_RATIO = 0.001
+    MIN_CONTOUR_AREA_ORI = 0.000
     # MAX_CONTOUR_WIDTH_RATIO = 0.9
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 5.0
+    MAX_TRACK_COST = 7.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
 
@@ -70,7 +70,7 @@ class Config:
         'current': (0, 255, 0),
         'tracked': (0, 0, 255)
     }
-    VISUALIZE_FRAME_SIZE = (160, 90)
+    VISUALIZE_FRAME_SIZE = (640, 360)
 
     # Motion detection
     MOVEMENT_RATIO_THRESHOLD = 0.8
@@ -106,8 +106,6 @@ class Config:
     KEEPALIVE = 60
 
     EPSILON = 1e-6
-
-    MAX_INIT_COUNTS = 1000
 
 # Optimize OpenCV performance
 cv2.setUseOptimized(True)

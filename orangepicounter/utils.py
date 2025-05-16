@@ -65,7 +65,7 @@ def cosine_similarity(vec1, vec2):
     if norm_a == 0 or norm_b == 0:
         return 0.0
     
-    return (dot_product / (norm_a * norm_b) + 1) / 2.0
+    return dot_product / (norm_a * norm_b)
 
 def distance_to_virtual_line(point, origin, angle):
     angle_rad = radians(angle)

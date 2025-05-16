@@ -96,8 +96,8 @@ def process_contour(cnt, extended, bg_img, fg_mask):
     full_w, full_h = Config.FRAME_SIZE
     
     # Area check using ratio
-    area = cv2.contourArea(cnt) / (full_w * full_h)
-    if area < Config.MIN_CONTOUR_AREA_RATIO:
+    area = cv2.contourArea(cnt)
+    if area <= Config.MIN_CONTOUR_AREA_ORI:
         return None
 
     x, y, w, h = cv2.boundingRect(cnt)
@@ -114,8 +114,8 @@ def process_contour(cnt, extended, bg_img, fg_mask):
 
     # Extract patches with guaranteed matching dimensions
     movement_patch = (
-        extended[y:y+h, x:x+w].astype(np.float32)
-        - bg_img[y:y+h, x:x+w].astype(np.float32)
+        extended[y:y+h, x:x+w].astype(np.float64)
+        - bg_img[y:y+h, x:x+w].astype(np.float64)
     )
     movement_patch = movement_patch
     movement_patch[fg_mask[y:y+h, x:x+w] == 0] = 0
@@ -186,7 +186,7 @@ def process_contour(cnt, extended, bg_img, fg_mask):
     return {
         "center": np.array((center_x, center_y)),
         "size": np.array((size_w, size_h)),
-        "area": area,
+        "area_ori": area,
         # "angle": angle,
         # "world_coords": np.array((center_x - size_w/2, center_y - size_h/2)),
         # "line_start": (line_x, line_y),
@@ -219,6 +219,7 @@ def process_frame(frame, bg_subtractor):
 
     fg_mask = bg_subtractor.apply(resized, learningRate=Config.BACKGROUND_LEARNING_RATE)
     bg_img = bg_subtractor.getBackgroundImage()
+
     # bg_img = bg_img[:, :, 0]  # Get the first channel (BGR to Gray)
 
     if bg_img is None:
@@ -243,7 +244,7 @@ def process_frame(frame, bg_subtractor):
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[:fh, :fw]
-    movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
+    movement_ratio = float(roi.astype(np.float64).sum()) / (255.0 * fw * fh)
 
     if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
         # if the movement ratio is too high, we can skip the frame
