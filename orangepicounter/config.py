@@ -27,6 +27,8 @@ class Config:
     INITIAL_DSIZE_FROM_UP = (0.3, 0.3)
     INITIAL_DSIZE_FROM_DOWN = (-0.3, -0.3)
 
+    CONTOUR_DIVISION_THRESHOLD = 127
+
     # Image processing parameters
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
     # GAUSSIAN_BLUR_STD = 3
@@ -39,7 +41,7 @@ class Config:
     # LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
-    MIN_CONTOUR_AREA_ORI = 0.000
+    MIN_CONTOUR_AREA_ORI = 4
     # MAX_CONTOUR_WIDTH_RATIO = 0.9
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 

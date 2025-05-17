@@ -270,7 +270,7 @@ def run(cap, camera_id, localdebug=False):
 
                 avg_dsize = track_history[-1]["size"] / track_history[-2]["size"]
             else:
-                avg_v = np.zeros(2, dtype=np.float64)
+                avg_v = np.zeros(2, dtype=np.float32)
                 T = Config.AVG_V_INIT_TARGET_BORDER
                 y_center = last["center"][1]
 
@@ -288,8 +288,8 @@ def run(cap, camera_id, localdebug=False):
 
                 # Set velocity and size change parameters
                 avg_v[1] = Config.INITIAL_VELOCITY_FACTOR * dist
-                avg_dsize = (np.array(dsize_coeff, dtype=np.float64) * (abs_dist / T) 
-                            + np.ones(2, dtype=np.float64))
+                avg_dsize = (np.array(dsize_coeff, dtype=np.float32) * (abs_dist / T) 
+                            + np.ones(2, dtype=np.float32))
                     
             avg_vs[tid] = avg_v
             avg_dsizes[tid] = avg_dsize

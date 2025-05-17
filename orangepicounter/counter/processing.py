@@ -100,9 +100,7 @@ def process_contour(cnt, extended, bg_img, fg_mask):
     if area <= Config.MIN_CONTOUR_AREA_ORI:
         return None
 
-    x, y, w, h = cv2.boundingRect(cnt)
-    x0 = x
-    y0 = y
+    x0, y0, w, h = cv2.boundingRect(cnt)
 
     # Skip if completely outside frame (no clipping)
     if x0 + w <= 0 or y0 + h <= 0 or x0 >= full_w or y0 >= full_h:
@@ -114,34 +112,62 @@ def process_contour(cnt, extended, bg_img, fg_mask):
 
     # Extract patches with guaranteed matching dimensions
     movement_patch = (
-        extended[y:y+h, x:x+w].astype(np.float64)
-        - bg_img[y:y+h, x:x+w].astype(np.float64)
+        extended[y0:y0+h, x0:x0+w].astype(np.float32)
+        - bg_img[y0:y0+h, x0:x0+w].astype(np.float32)
     )
     movement_patch = movement_patch
-    movement_patch[fg_mask[y:y+h, x:x+w] == 0] = 0
+    movement_patch[fg_mask[y0:y0+h, x0:x0+w] == 0] = 0
 
-    if movement_patch.sum() < 0.0:
+    if movement_patch.sum() < 0.0 or movement_patch.max() <= 0:
         # print(movement_patch.sum())
         return None
     
     # movement_patch = np.maximum(0, movement_patch)
-    # movement_patch = movement_patch / movement_patch.max()
+    movement_patch_eval = movement_patch / movement_patch.max() * 255.
+    _, movement_patch_eval = cv2.threshold(movement_patch_eval, Config.CONTOUR_DIVISION_THRESHOLD, 255, cv2.THRESH_BINARY)
+    movement_patch_eval = movement_patch_eval.astype(np.uint8)
 
-    # this represents shadow, reject shadow
-    # cv2.imshow("movement_patch", movement_patch.astype(np.uint8))
-    # cv2.waitKey(0)
-    # print()
-    # print(movement_patch.max())
-    # print(movement_patch.min())
-    # print(movement_patch.sum() / np.count_nonzero(movement_patch))
-    # print()
+    movement_patch_eval = cv2.dilate(
+        movement_patch_eval,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5,5)),
+        1
+    )
+    subContours, _ = cv2.findContours(
+        movement_patch_eval,
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_TC89_L1
+    )
+    # cv2.imshow(f"movement_patch_eval_{uuid.uuid4()}", movement_patch_eval)
 
-    # angle, x_off, y_off, _ = find_dominant_direction(
-    #     movement_patch, w, h,
-    #     Config.LINE_ANGLE_STEP,
-    #     Config.LINE_SHIFT_STEP_RATIO
-    # )
+    objects = []
+    if len(subContours) <= 1:
+        objects.append(get_contour_meta(x0, y0, w, h, full_w, full_h, area))
+    else:
+        for subcnt in subContours:
+            sub_area = cv2.contourArea(subcnt)
 
+            if sub_area <= Config.MIN_CONTOUR_AREA_ORI:
+                continue
+
+            sub_x0, sub_y0, sub_w, sub_h = cv2.boundingRect(subcnt)
+
+            sub_x0_center = sub_x0 + sub_w / 2.0
+            sub_y0_center = sub_y0 + sub_h / 2.0
+
+            sub_w += 4.0
+            sub_h += 4.0
+
+            sub_x0_updated = sub_x0_center - sub_w / 2.0
+            sub_y0_updated = sub_y0_center - sub_h / 2.0
+
+            sub_x0_updated += x0
+            sub_y0_updated += y0
+
+            objects.append(get_contour_meta(sub_x0_updated, sub_y0_updated, sub_w, sub_h, full_w, full_h, sub_area))
+
+    return objects
+
+def get_contour_meta(x0, y0, w, h, full_w, full_h, area):
     # Normalized coordinates (relative to full frame)
     center_x = (x0 + w/2) / full_w
     center_y = (y0 + h/2) / full_h
@@ -244,7 +270,7 @@ def process_frame(frame, bg_subtractor):
 
     fw, fh = Config.FRAME_SIZE
     roi     = fg_mask[:fh, :fw]
-    movement_ratio = float(roi.astype(np.float64).sum()) / (255.0 * fw * fh)
+    movement_ratio = float(roi.astype(np.float32).sum()) / (255.0 * fw * fh)
 
     if movement_ratio > Config.MOVEMENT_RATIO_THRESHOLD:
         # if the movement ratio is too high, we can skip the frame
@@ -253,22 +279,25 @@ def process_frame(frame, bg_subtractor):
     contours, _ = cv2.findContours(
         fg_mask,
         cv2.RETR_EXTERNAL,
-        cv2.RETR_TREE
+        cv2.CHAIN_APPROX_TC89_L1
     )
 
     objects = []
+
     with ThreadPoolExecutor(max_workers=2) as exe:
         futures = [
             exe.submit(process_contour, cnt, resized, bg_img, fg_mask)
             for cnt in contours
         ]
-        objects = [f.result() for f in futures]
-        objects = [obj for obj in objects if obj is not None]
+        for f in futures:
+            result = f.result()
+            if result is not None:
+                objects.extend(result)
 
     # for cnt in contours:
-    #     obj = process_contour(cnt, ori_movement, border_x, border_y)
+    #     obj = process_contour(cnt, resized, bg_img, fg_mask)
     #     if obj is not None:
-    #         objects.append(obj)
+    #         objects.extend(obj)
 
     return resized, objects, movement_ratio
 
