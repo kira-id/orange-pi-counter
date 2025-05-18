@@ -41,7 +41,7 @@ class Config:
     # LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
-    MIN_CONTOUR_AREA_ORI = 4
+    MIN_CONTOUR_AREA_ORI = 0
     # MAX_CONTOUR_WIDTH_RATIO = 0.9
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 

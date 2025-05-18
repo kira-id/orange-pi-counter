@@ -130,7 +130,7 @@ def process_contour(cnt, extended, bg_img, fg_mask):
     movement_patch_eval = cv2.dilate(
         movement_patch_eval,
         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5,5)),
-        1
+        2
     )
     subContours, _ = cv2.findContours(
         movement_patch_eval,
