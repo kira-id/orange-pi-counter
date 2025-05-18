@@ -171,9 +171,9 @@ def update_counts(
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
     count_manager.counted_tracks: set of tids already counted.
     """
-    tracks_to_remove = []
+    # tracks_to_remove = []
     for tid, history in tracks.items():
-        yes_remove = update_counts_track(tid, history, count_manager,
+        update_counts_track(tid, history, count_manager,
             cached_is_suspicious, cached_is_exit, cached_is_entry)
-        if yes_remove: tracks_to_remove.append(tid)
-    return tracks_to_remove
+        # if yes_remove: tracks_to_remove.append(tid)
+    # return tracks_to_remove

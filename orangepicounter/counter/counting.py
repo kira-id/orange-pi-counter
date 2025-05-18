@@ -237,7 +237,7 @@ def run(cap, camera_id, localdebug=False):
                     local_variable_cleanup(tid)
 
         # counting & cleanup
-        tracks_to_remove = update_counts(
+        update_counts(
             tracks,
             count_manager,
             cached_is_suspicious=cached_is_suspicious,
