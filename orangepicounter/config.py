@@ -9,7 +9,7 @@ class Config:
 
     # Background subtraction parameters
     BACKGROUND_HISTORY = 150
-    BACKGROUND_VAR_THRESHOLD = 16
+    BACKGROUND_VAR_THRESHOLD = 32
     BACKGROUND_DETECT_SHADOWS = False
     BACKGROUND_LEARNING_RATE = -1
 
@@ -27,7 +27,7 @@ class Config:
     INITIAL_DSIZE_FROM_UP = (0.3, 0.3)
     INITIAL_DSIZE_FROM_DOWN = (-0.3, -0.3)
 
-    CONTOUR_DIVISION_THRESHOLD = 127
+    CONTOUR_DIVISION_THRESHOLD = 64
 
     # Image processing parameters
     GAUSSIAN_BLUR_KERNEL_SIZE = 3
@@ -41,12 +41,12 @@ class Config:
     # LINE_SHIFT_STEP_RATIO = 0.25  # Width-based ratio
 
     # Object detection thresholds (area ratios)
-    MIN_CONTOUR_AREA_ORI = 0
+    MIN_CONTOUR_AREA_ORI = 2
     # MAX_CONTOUR_WIDTH_RATIO = 0.9
     # MAX_CONTOUR_HEIGHT_RATIO = 0.9
 
     # Tracking settings
-    MAX_TRACK_COST = 7.0
+    MAX_TRACK_COST = 2.0
     MAX_COUNTDOWN = 2
     MIN_TRACK_LENGTH = 2
 
@@ -58,8 +58,10 @@ class Config:
     # Counting parameters (position ratios)
     BORDER_PROXIMITY_BOTTOM_RATIO = 0.2   # Height-based
     BORDER_PROXIMITY_BOTTOM_FLAT_POWER = 4
-    DIRECTION_THRESHOLD_RATIO_EXIT = 0.24       # the distance difference to allow counting
-    DIRECTION_THRESHOLD_RATIO_ENTRY = 0.24       # the distance difference to allow counting
+    
+    # these two have to be higher than the border_proximity_bottom_ratio
+    DIRECTION_THRESHOLD_RATIO_EXIT = BORDER_PROXIMITY_BOTTOM_RATIO       # the distance difference to allow counting
+    DIRECTION_THRESHOLD_RATIO_ENTRY = BORDER_PROXIMITY_BOTTOM_RATIO       # the distance difference to allow counting
 
     # Counting - Tolerances
     EXTREME_TOL = 0.0

@@ -38,12 +38,12 @@ def calculate_object_matching_cost(track_history, detection, avg_v, avg_dsize):
         norm_size = h_norm
 
     # have to be multiplier to norm_size
-    cost_pos = normed_pos_diff / norm_size
+    cost_pos = normed_pos_diff / (1.0 + norm_size)
 
     options = [last["area_ori"] * avg_dsize[0] * avg_dsize[1], detection["area_ori"]]
     index = np.argmax(options)
     # print(options[index], options[1 - index])
-    area_diff = (options[index] / options[1 - index]) ** 0.5
+    area_diff = options[index] / options[1 - index]
 
     # Calculate total cost
     cost = cost_pos * area_diff
@@ -58,7 +58,7 @@ def update_counts_track(tid, history, count_manager: CountManager,
         cached_is_suspicious.get(tid, False)
     ):
         # print(f"Track {tid} is already marked as suspicious or insect.")
-        return
+        return False
 
     # # detect insects
     # if len(history) >= Config.INSECT_HAPPENS_MIN_FRAMES:
@@ -102,10 +102,10 @@ def update_counts_track(tid, history, count_manager: CountManager,
             cached_is_suspicious[tid] = True
             count_manager.mark_suspicious()
             print(f"Ignoring track {tid}: max axis range {max_dist:.2f} px < {Config.SUSPICIOUS_SPEED_THRESHOLD_RATIO}")
-            return
+            return False
 
     if len(history) < Config.MIN_TRACK_LENGTH:
-        return
+        return False
 
     # extremes in normalized y
     min_obj = min(history, key=lambda o: o["center"][1])
@@ -141,7 +141,7 @@ def update_counts_track(tid, history, count_manager: CountManager,
             count_manager.exits += 1
             count_manager.total_exits += 1
             cached_is_exit[tid] = (time.time(), True)
-            return
+            return True
         # pass
     # ENTRY (upward)
     elif is_up and not (cached_is_entry.get(tid, None) is not None):
@@ -155,9 +155,9 @@ def update_counts_track(tid, history, count_manager: CountManager,
             count_manager.entries += 1
             count_manager.total_entries += 1
             cached_is_entry[tid] = (time.time(), True)
-            return
+            return False
         
-    return
+    return False
 
 
 """
@@ -171,6 +171,9 @@ def update_counts(
     tracks: {tid: [history_of_objs]}, each obj has 'center' and 'world_coords' normalized.
     count_manager.counted_tracks: set of tids already counted.
     """
+    tracks_to_remove = []
     for tid, history in tracks.items():
-        update_counts_track(tid, history, count_manager,
+        yes_remove = update_counts_track(tid, history, count_manager,
             cached_is_suspicious, cached_is_exit, cached_is_entry)
+        if yes_remove: tracks_to_remove.append(tid)
+    return tracks_to_remove

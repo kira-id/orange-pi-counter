@@ -129,17 +129,19 @@ def process_contour(cnt, extended, bg_img, fg_mask):
 
     movement_patch_eval = cv2.dilate(
         movement_patch_eval,
-        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5,5)),
-        2
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
+        1
     )
     subContours, _ = cv2.findContours(
         movement_patch_eval,
         cv2.RETR_EXTERNAL,
         cv2.CHAIN_APPROX_TC89_L1
     )
-    # cv2.imshow(f"movement_patch_eval_{uuid.uuid4()}", movement_patch_eval)
+    # cv2.imshow(f"movement_patch_eval", movement_patch_eval)
 
     objects = []
+    # objects.append(get_contour_meta(x0, y0, w, h, full_w, full_h, area))
+    # print(len(subContours))
     if len(subContours) <= 1:
         objects.append(get_contour_meta(x0, y0, w, h, full_w, full_h, area))
     else:
@@ -154,8 +156,8 @@ def process_contour(cnt, extended, bg_img, fg_mask):
             sub_x0_center = sub_x0 + sub_w / 2.0
             sub_y0_center = sub_y0 + sub_h / 2.0
 
-            sub_w += 4.0
-            sub_h += 4.0
+            sub_w += 3.0
+            sub_h += 3.0
 
             sub_x0_updated = sub_x0_center - sub_w / 2.0
             sub_y0_updated = sub_y0_center - sub_h / 2.0
@@ -251,10 +253,10 @@ def process_frame(frame, bg_subtractor):
     if bg_img is None:
         bg_img = np.zeros_like(resized)
 
-    # fg_mask = cv2.dilate(
-    #     fg_mask,
-    #     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
-    #     iterations=Config.DILATION_ITERATIONS)
+    fg_mask = cv2.dilate(
+        fg_mask,
+        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
+        iterations=1)
     # fg_mask  = cv2.erode(
     #     fg_mask,
     #     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3)),
