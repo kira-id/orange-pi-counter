@@ -1,4 +1,5 @@
 import argparse
+import copy
 from datetime import timezone, datetime
 import json
 from pathlib import Path
@@ -222,22 +223,21 @@ def run(cap, camera_id, localdebug=False):
                 matched_objs.add(obj_idx)
                 matched_tracks.add(track_idx)
 
+        # new detections → new tracks
+        for obj_idx, obj in enumerate(current_objs):
+            if obj_idx not in matched_objs:
+                local_variable_add(str(uuid4()), obj)
+                # matched_tracks.add(tid)
+
         # decrement countdown for lost tracks
         for track_idx, tid in enumerate(track_ids):
             if track_idx not in matched_tracks:
                 countdowns[tid] -= 1
-                if countdowns[tid] <= 0:
+                if countdowns[tid] <= 0 or len(tracks[tid]) <= 1:  # directly clean unmatched first detection
                     local_variable_cleanup(tid)
 
-        # new detections → new tracks
-        for obj_idx, obj in enumerate(current_objs):
-            if obj_idx not in matched_objs:
-                tid = str(uuid4())
-                local_variable_add(tid, obj)
-                # matched_tracks.add(tid)
-
         # counting & cleanup
-        update_counts(
+        tracks_to_remove = update_counts(
             tracks,
             count_manager,
             cached_is_suspicious=cached_is_suspicious,
@@ -245,12 +245,12 @@ def run(cap, camera_id, localdebug=False):
             cached_is_exit=cached_is_exit,
         )
         # for tid in tracks_to_remove:
-        #     obj = tracks[tid][-1]
-        #     avg_v = avg_vs[tid]
-        #     cached_exit = cached_is_exit.get(tid, False)
-        #     cached_entry = cached_is_entry.get(tid, False)
-        #     local_variable_cleanup(tid)
-        #     local_variable_add(tid, obj, avg_v, cached_exit, cached_entry)
+        #     obj = copy.deepcopy(tracks[tid][-1])
+        #     # avg_v = avg_vs[tid]
+        #     # cached_exit = cached_is_exit.get(tid, False)
+        #     # cached_entry = cached_is_entry.get(tid, False)
+        #     # local_variable_cleanup(tid)
+        #     local_variable_add(str(uuid4()), obj)
         # for tid in tracks_history_to_reset:
         #     obj = tracks[tid][-1]
         #     avg_v = avg_vs[tid]
@@ -264,9 +264,7 @@ def run(cap, camera_id, localdebug=False):
             track_history = tracks[tid]
             last = track_history[-1]
             if len(track_history) >= 2:
-                prev = track_history[-2]["center"]
-                curr = track_history[-1]["center"]
-                avg_v = curr - prev
+                avg_v = track_history[-1]["center"] - track_history[-2]["center"]
 
                 avg_dsize = track_history[-1]["size"] / track_history[-2]["size"]
             else:
@@ -295,11 +293,13 @@ def run(cap, camera_id, localdebug=False):
             avg_dsizes[tid] = avg_dsize
 
             # print("avg_v", tid, avg_v)
-            # if track_idx not in matched_tracks:
-            #     # update the tracks with prediction
-            #     last = copy.deepcopy(tracks[tid][-1])
-            #     last["center"] += avg_v
-            #     tracks[tid].append(last)
+            if countdowns[tid] < Config.MAX_COUNTDOWN:
+                # update the tracks with prediction
+                last = copy.deepcopy(tracks[tid][-1])
+                last["center"] += avg_v
+                # last["size"] *= avg_dsize
+                # last["area_ori"] *= np.prod(avg_dsize)
+                tracks[tid].append(last)
 
         # IMPORTANT: filter tracks if prediction outside of frame (when more than MIN_TRACK_LENGTH)
         for tid, history in list(tracks.items()):
