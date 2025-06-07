@@ -1,4 +1,8 @@
 #!/bin/bash
+
+# conda install libpython-static
+# pip install nuitka
+
 ENTRY_POINTS=(
   "orangepicounter/main_api.py"
   "orangepicounter/main_cam.py"
@@ -7,6 +11,8 @@ ENTRY_POINTS=(
 
 for entry in "${ENTRY_POINTS[@]}"; do
   nuitka --standalone --enable-plugin=multiprocessing,no-qt \
+         --static-libpython=yes \
+         --show-memory \
          --include-package=orangepicounter \
          --include-package=orangepicounter.counter \
          --include-package=orangepicounter.database \
